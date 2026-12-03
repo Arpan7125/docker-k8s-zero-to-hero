@@ -33,7 +33,7 @@ need_helm
 if [ "$PIPELINE" = 1 ]; then
   kubectl -n cicd get sts jenkins >/dev/null 2>&1 && ok "full platform already installed" || "$COURSE_ROOT/cicd-observability/scripts/k8s-up.sh"
 else
-  kubectl -n cicd get deploy registry >/dev/null 2>&1 && ok "registry already there" || "$COURSE_ROOT/cicd-observability/scripts/k8s-up.sh" --lite
+  kubectl -n cicd get deploy registry >/dev/null 2>&1 && ok "registry already there" || Z2H_QUIET_NEXT=1 "$COURSE_ROOT/cicd-observability/scripts/k8s-up.sh" --lite
 fi
 
 say "3/5 The IPL Match Day image (built inside the cluster the first time)"
