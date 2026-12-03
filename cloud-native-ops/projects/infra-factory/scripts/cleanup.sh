@@ -7,7 +7,21 @@ set -uo pipefail
 YES=0; KEEP=0
 for a in "$@"; do case "$a" in -y) YES=1 ;; --keep-platform) KEEP=1 ;; *) die "unknown option: $a" ;; esac; done
 kubectl get --raw /readyz >/dev/null 2>&1 || { warn "Can't reach the cluster: nothing to clean up."; exit 0; }
-if [ "$YES" = 0 ]; then printf 'This destroys the dev, staging and prod environments (namespaces iac-*) and the Terraform state. Continue? [y/N] '; read -r a; [ "$a" = y ] || [ "$a" = Y ] || exit 0; fi
+if [ "$YES" = 0 ]; then printf 'This destroys the environments (namespaces iac-* and chai-*) and the Terraform state. Continue? [y/N] '; read -r a; [ "$a" = y ] || [ "$a" = Y ] || exit 0; fi
+
+# ---- the hands-on journey (your folder, ~/chai-infra): destroy it THROUGH your own Terraform if it is set up, then sweep what is left
+export PATH="$HOME/.local/bin:$PATH"
+JOURNEY=${CHAI_INFRA:-$HOME/chai-infra}
+if [ -d "$JOURNEY/.terraform" ] && command -v terraform >/dev/null 2>&1 && kubectl get ns >/dev/null 2>&1; then
+  say "terraform destroy: your journey folder ($JOURNEY)"
+  terraform -chdir="$JOURNEY" destroy -auto-approve -input=false -lock-timeout=60s >/dev/null 2>&1 || warn "terraform could not destroy your journey cleanly: removing what is left by hand"
+fi
+for n in chai-dev chai-staging chai-prod chai-legacy; do
+  helm uninstall chai-stall -n "$n" >/dev/null 2>&1 || true
+  kubectl delete ns "$n" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+done
+kubectl -n tfstate delete secret tfstate-default-chai --ignore-not-found >/dev/null 2>&1 || true
+kubectl -n tfstate delete lease lock-tfstate-default-chai --ignore-not-found >/dev/null 2>&1 || true
 
 for e in $ENVS; do
   n=$(ns_of "$e")
@@ -32,7 +46,7 @@ rm -rf "$REPO"/.plans "$REPO"/.terraform-* 2>/dev/null || true
 
 say "Waiting for the namespaces to disappear (up to 2 minutes)"
 for _ in $(seq 1 24); do
-  left=$(kubectl get ns iac-dev iac-staging iac-prod tfstate -o name 2>/dev/null | tr '\n' ' ')
+  left=$(kubectl get ns iac-dev iac-staging iac-prod chai-dev chai-staging chai-prod chai-legacy tfstate -o name 2>/dev/null | tr '\n' ' ')
   [ -z "$left" ] && break
   [ "$KEEP" = 1 ] && [ "$left" = "namespace/tfstate " ] && break
   sleep 5

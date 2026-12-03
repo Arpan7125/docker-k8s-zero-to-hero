@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# up.sh [--pipeline]: get ready to build infrastructure with Terraform. Safe to run again.
+# up.sh [--basic|--pipeline]: get ready to build infrastructure with Terraform. Safe to run again.
 #
-#   up.sh              terraform + a light platform (image registry) + the state store + the runner's permissions   (~3 min)
+#   up.sh --basic      ONLY what you cannot write yourself: the terraform program + a place for its state (~1 min). Stages 1 to 6.
+#   up.sh              also a light platform (image registry + the app image) and the runner's permissions        (~3 min). Stage 7 on.
 #   up.sh --pipeline   also the full CI/CD platform (Jenkins + Git server) and YOUR infra repository with its Jenkins job
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
-PIPELINE=0; [ "${1:-}" = "--pipeline" ] && PIPELINE=1
+PIPELINE=0; BASIC=0
+for a in "$@"; do case "$a" in --pipeline) PIPELINE=1 ;; --basic) BASIC=1 ;; *) die "unknown option: $a (use --basic or --pipeline)" ;; esac; done
 need_cluster
 cluster_healthy
 need_memory 800 "Infra Factory" tfstate
@@ -17,6 +19,7 @@ if ! command -v terraform >/dev/null 2>&1; then
   command -v terraform >/dev/null 2>&1 || die "terraform was installed in ~/.local/bin but is not on your PATH. Run:  export PATH=\"\$HOME/.local/bin:\$PATH\"   then run this again"
 else ok "$(terraform version | head -1)"; fi
 
+if [ "$BASIC" = 0 ]; then
 say "2/5 The platform (image registry, mail catcher$([ "$PIPELINE" = 1 ] && echo ', Jenkins, Git server'))"
 need_helm
 if [ "$PIPELINE" = 1 ]; then
@@ -27,6 +30,8 @@ fi
 
 say "3/5 The Chai Stall image (built inside the cluster the first time)"
 "$COURSE_ROOT/cicd-observability/scripts/ensure-image.sh"
+
+fi   # (end of the full platform: --basic skips it)
 
 say "3b/5 Is this cluster's quota controller awake? (Terraform's namespaces carry a ResourceQuota: if the controller never fills it in, the cluster refuses to create Pods there)"
 kubectl create ns z2h-quota-probe >/dev/null 2>&1 || true
@@ -49,8 +54,13 @@ if [ "$qok" = 1 ]; then ok "the quota controller answered"; else
   die "fix the cluster first, then run this again"
 fi
 
-say "4/5 The state store (namespace tfstate) and the pipeline runner's permissions"
-out=$(kubectl apply -f "$HERE/platform/00-tfstate-and-runner.yaml" 2>&1) || die "kubectl apply failed: $out"
+if [ "$BASIC" = 1 ]; then
+  say "4/5 The state store (namespace tfstate)"
+  out=$(kubectl apply -f "$HERE/platform/state-store.yaml" 2>&1) || die "kubectl apply failed: $out"
+else
+  say "4/5 The state store (namespace tfstate) and the pipeline runner's permissions"
+  out=$(kubectl apply -f "$HERE/platform/00-tfstate-and-runner.yaml" 2>&1) || die "kubectl apply failed: $out"
+fi
 
 if [ "$PIPELINE" = 1 ]; then
   say "5/5 Your infra repository and its Jenkins job"
@@ -58,8 +68,22 @@ if [ "$PIPELINE" = 1 ]; then
 else
   say "5/5 Checking"
 fi
-"$HERE/scripts/verify.sh" --platform || die "something is not ready: read the ✖ lines above"
+if [ "$BASIC" = 1 ]; then
+  command -v terraform >/dev/null 2>&1 && kubectl get ns tfstate >/dev/null 2>&1 && ok "ready: terraform is installed and the state store exists" || die "something is not ready: terraform or the tfstate namespace is missing"
+else
+  "$HERE/scripts/verify.sh" --platform || die "something is not ready: read the ✖ lines above"
+fi
 
+if [ "$BASIC" = 1 ]; then
+  cat <<MSG
+
+  You are ready for Stage 1: open the README and write your first Terraform file.
+      ./cloud-native-ops/projects/infra-factory/README.md
+  Check your work any time:   ./cloud-native-ops/projects/infra-factory/scripts/check.sh 1
+  Remove everything again:    ./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh -y
+MSG
+  exit 0
+fi
 cat <<MSG
 
   Build your first environment, by hand (the README, Step 1, has the same lines):

@@ -1,258 +1,1101 @@
-# 🏁 Infra Factory: build whole environments with Terraform, ship them with a pipeline
+# 🏁 Infra Factory: learn Terraform by building the chai franchise's environments yourself
 
-> ⏱ about 2.5 hours (the ⭐ steps are a 50-minute live path) · 🟡→🔴 · Needs: any cluster from the Kubernetes labs, `kubectl`, `helm`, `python3`, `curl`, and (for Step 6) 3 GB free memory
-> **The goal:** create `dev`, `staging` and `prod` **from code**, see exactly what will change *before* it changes, let a robot refuse dangerous plans, catch someone who edits the cluster by hand, and run all of it from a **pipeline with an approval button**.
+> ⏱ about 3 hours (each stage stands alone: stop and resume any time) · 🟡→🔴 · Needs: any cluster from the Kubernetes labs and `kubectl`. Stages 7 and 8 also need `helm` and Docker.
+> **You write the Terraform. You type the real `terraform` commands.** No wrapper script does it for you. By the end you will have built, changed, broken, repaired, refactored, adopted and destroyed real infrastructure, from files **you** wrote.
 
-> 🧭 **Before you begin (30 seconds, same for every project)**
-> 1. Open a terminal **in the course folder** (the one that contains `cicd-observability/` and `cloud-native-ops/`). Check with `ls`. Every command below is written to run from there, so you never need `cd`.
-> 2. `kubectl get nodes` must show every node **Ready**. If it errors, fix your cluster first (kind, minikube, Docker Desktop, Killercoda or iximuz all work).
-> 3. Run **one project at a time**. Finished? Run its `cleanup.sh` before starting another.
-> 4. Every step ends with a ✔ or ✖ line. If you see a ✖, read the `→` hint under it. Still stuck? Copy that line and what is printed after it, and ask.
-> 5. In a browser lab (Killercoda, iximuz) pages like Grafana open through the lab's **port / Traffic** panel, not `localhost`; each step says which port.
-> 6. 📝 **This is a demo, not production.** On a small lab (under about 2.6 GB free) the scripts print a *DEMO MODE* / *SMALL LAB* notice and switch to **smaller demo sizes** by themselves (for example Jenkins with a 512 MB Java heap, Prometheus keeping 2 hours of data); force the normal sizes with `SMALL_LAB=0`. A real cluster would give each of these tools more room (for example Jenkins about 2 GB, Prometheus several GB) and would run them on separate nodes. If a Pod stays Pending or keeps restarting, memory is the reason: free some or use a bigger cluster.
-> 7. 💻 **Best way to learn: your own computer.** [Run every project on a local kind cluster](../../../cicd-observability/local-cluster/README.md) that stays up until you stop it (`local-cluster.sh check` tells you if your machine is ready).
+## 🎯 What you will be able to do, and say in an interview
+| Stage | You will… | So you can say |
+|---|---|---|
+| 1 | write your first resource and run `init → fmt → validate → plan → apply` | "I know the core Terraform loop and what each command is for." |
+| 2 | use variables, locals and outputs, and read a plan that says **forces replacement** | "I can read a plan and spot a change that would destroy something." |
+| 3 | build a safe **landing zone** (namespace, quota, defaults, network rule), then catch a **hand-edit (drift)** | "I detect and repair configuration drift." |
+| 4 | move state from your laptop into the cluster and watch the **lock** refuse a second writer | "I know why remote, locked state matters." |
+| 5 | refactor into a **module** with `moved` blocks (nothing rebuilt) and make dev, staging and prod from one map | "I design reusable modules and refactor without downtime." |
+| 6 | **import** something a colleague built by hand | "I can bring existing infrastructure under code." |
+| 7 | deploy the containerised app with the **Helm provider**, sized per environment | "I provision the platform *and* release the app with Terraform." |
+| 8 | write a **policy** that refuses a bad plan before it touches the cluster | "I put guardrails in front of `apply`." |
+| 9 | see a **pipeline** run the same commands with a human approval | "I know how infrastructure changes are reviewed and approved." |
+| 10 | `terraform destroy` and prove it is gone | "I can tear down cleanly and verify it." |
 
-## 🧠 The idea, in one chai franchise
+## 🧠 The story, in one chai franchise
 You run one chai stall. It works. Now you want **three**: a practice stall (dev), a trial stall (staging), the real one (prod).
 
-- **ClickOps** = you walk to each site and tell the workers what to build. Each stall comes out a little different. Nobody remembers who told whom what.
-- **Infrastructure as Code** = you hand over **one written blueprint**. Same blueprint, three sites, three sizes. The blueprint sits in Git, so you can read who changed what and when.
-- **`terraform plan`** = the architect shows you the drawing **before** a single brick is laid: *"I will add 8 things, change 1, destroy 0."* You approve the drawing, **then** it is built.
-- **State** = the architect's notebook of what is already built. If the notebook is lost, he starts building a second stall next to the first. So the notebook lives somewhere safe, and only one person may write in it at a time (**the lock**).
-- **Drift** = a worker quietly makes the counter bigger "just this once". The blueprint no longer matches the stall. A drift check finds it.
-- **Policy** = a building inspector who reads the drawing and says "no fire exit, I will not allow this" **before** you build.
+- **ClickOps** = you walk to each site and tell the workers what to build. Each stall comes out a little different, and nobody remembers who told whom what.
+- **Infrastructure as Code** = you hand over **one written blueprint**, kept in Git. Same blueprint, three sizes. You can read who changed what, and when.
+- **`terraform plan`** = the architect shows you the **drawing before a single brick is laid**: *"I will add 4, change 1, destroy 0."* You approve the drawing, then it is built.
+- **State** = the architect's notebook of what is already built. Lose it and he builds a second stall next to the first.
+- **Drift** = a worker quietly makes the counter bigger "just this once". The blueprint no longer matches the stall.
 
-```
- your repo (the blueprint)
-     │  git push
-     ▼
- Jenkins pipeline ── fmt+validate ── plan ── policy check ── 🙋 approve ── apply ── verify
-     │                                  │         │
-     │                                  ▼         ▼
-     │                              saved plan   conftest says NO to "latest" images, ownerless namespaces,
-     │                                           1-replica prod, runaway autoscalers
-     ▼
- Terraform ──▶ your cluster:  iac-dev │ iac-staging │ iac-prod     (each: namespace + quota + network rules + RBAC + the Chai Stall)
-     │
-     └── state in a Secret in the cluster (namespace tfstate), with a lock
-```
+Your job here: **be that platform engineer.** Everything you build lives in your Kubernetes cluster, so it costs nothing and you can see every result with `kubectl`.
 
-## 🧰 Step 0: get ready ⭐ (3 minutes)
-**First time on this machine?** Get the course (if the folder already exists, git says so and you can ignore that) and go into it. Do NOT use `--depth`: Jenkins needs the full history.
+## 🧭 Before you begin (30 seconds)
 ```bash
-git clone https://github.com/vellankikoti/docker-k8s-zero-to-hero.git
+git clone https://github.com/vellankikoti/docker-k8s-zero-to-hero.git     # skip if you already have it. Do NOT use --depth
 cd docker-k8s-zero-to-hero
 git pull
+kubectl get nodes                                                          # every node must say Ready
+./cloud-native-ops/projects/infra-factory/scripts/up.sh --basic            # installs the terraform program + a place for its state (about 1 minute)
 ```
-Then start it:
-```bash
-./cloud-native-ops/projects/infra-factory/scripts/up.sh
-```
-It installs the `terraform` command if you do not have it (no sudo, SHA-256 checked), a light platform (image registry), builds the Chai Stall image **inside your cluster**, and creates the **state store** and the **runner's permissions**. It ends by checking itself. You want all ✔.
+That script gives you only what you **cannot** write yourself, like the cloud account and storage bucket a company hands you on day one. **Everything else you write.**
 
-## 🏗️ Step 1: your first environment, by hand ⭐ (10 minutes)
-**1. The drawing.**
+Make your working folder and **keep one terminal in it for every `terraform` command**:
 ```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev plan
+mkdir -p ~/chai-infra
+cd ~/chai-infra
+terraform version
 ```
-Read it. Every `+` is something new. ✔ The last line says `Plan: 8 to add, 0 to change, 0 to destroy.` Which 8? *(a namespace, a quota, container defaults, two network rules, a role, a binding, the app.)*
-**2. Build exactly that drawing.**
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev apply
-```
-✔ The last line says `✔ applied`.
-**3. Prove it.**
-```bash
-./cloud-native-ops/projects/infra-factory/scripts/verify.sh dev
-```
-✔ Every line has a ✔ and the last says `✔ Everything checks out.` ✖ A line with ✖ names what is missing → run it again; if it stays, read [When something is not right](#-when-something-is-not-right).
-Look at what you built, with the tools you already know:
-```bash
-kubectl get ns iac-dev --show-labels          # owner, cost-center, env: who answers, who pays (Lab K03)
-kubectl -n iac-dev get resourcequota,limitrange,networkpolicy,role,rolebinding,deploy,svc
-helm ls -n iac-dev                            # empty? the release records are ConfigMaps: HELM_DRIVER=configmap helm ls -n iac-dev
-```
-*Why `HELM_DRIVER=configmap`?* The pipeline's robot may not read Secrets cluster-wide (least privilege, Lab K14), and Helm normally stores releases in Secrets. So here it uses ConfigMaps. A real design decision, written in [`providers.tf`](infra-repo/terraform/providers.tf).
+> 🧭 **How to read this guide.** Each stage: **🎬 the situation → ✍️ write → ▶ run → 👀 what you should see → 🔍 understand → ✅ check.** Stuck? `./cloud-native-ops/projects/infra-factory/scripts/check.sh N` says what is missing, and the finished files for each stage are in [`solutions/stage-N/`](solutions/). Names, IDs and times in the outputs below will differ on your machine.
+> 📝 This is a lab: values like `CC-1001` are made up, and the app runs at demo size. Real teams use bigger numbers and a shared remote state.
 
-## 📖 Step 2: read the blueprint ⭐ (10 minutes)
-| File | What it says |
+---
+## Stage 1: Your first resource (20 min)
+🎬 **The situation.** The franchise needs its first environment: `dev`. It must be labelled with **who owns it** and **who pays**, so nobody has to guess at 3 a.m.
+
+🧠 **The idea.** A Terraform file *describes* what you want. Terraform compares it with what exists and does only the difference.
+
+✍️ **Write** one file, `~/chai-infra/main.tf`. It has three parts: *which tools* (`terraform`/`required_providers`), *which cluster* (`provider`), and *what you want* (`resource`).
+
+📄 **`main.tf`**
+<!--file stage-1/main.tf-->
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
+    }
+  }
+}
+
+provider "kubernetes" {
+  config_path = "~/.kube/config"
+}
+
+resource "kubernetes_namespace_v1" "env" {
+  metadata {
+    name = "chai-dev"
+
+    labels = {
+      "z2h/owner"       = "chai-platform-team"
+      "z2h/cost-center" = "CC-1001"
+      "z2h/env"         = "dev"
+    }
+  }
+}
+```
+
+▶ **Run** the core loop, one command at a time. Read each answer before the next command:
+```bash
+terraform init          # 1. download the "kubernetes" plugin
+terraform fmt           # 2. tidy the file (prints the files it changed; nothing printed = already tidy)
+terraform validate      # 3. is it valid? (no cluster needed)
+terraform plan          # 4. THE DRAWING: what will Terraform do?
+```
+👀 **You should see** from `plan` (the heart of it):
+```
+  # kubernetes_namespace_v1.env will be created
+  + resource "kubernetes_namespace_v1" "env" {
+      + metadata {
+          + labels = {
+              + "z2h/cost-center" = "CC-1001"
+              + "z2h/env"         = "dev"
+              + "z2h/owner"       = "chai-platform-team"
+            }
+          + name   = "chai-dev"
+  ...
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+Nothing exists yet: confirm it with `kubectl get ns chai-dev` (it says *not found*). Now build exactly that drawing:
+```bash
+terraform apply         # type  yes  when it asks
+kubectl get ns chai-dev --show-labels
+```
+```
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+NAME       STATUS   AGE   LABELS
+chai-dev   Active   5s    kubernetes.io/metadata.name=chai-dev,z2h/cost-center=CC-1001,z2h/env=dev,z2h/owner=chai-platform-team
+```
+
+🔍 **Understand: run it again.** 🔮 *Predict first:* what will `terraform plan` say now?
+```bash
+terraform plan
+```
+<details><summary>Answer</summary>
+
+`No changes. Your infrastructure matches the configuration.` Terraform is **idempotent**: it does only the difference, and the difference is zero. This is what makes it safe to run again and again.
+</details>
+
+Now look at Terraform's memory, the **state**:
+```bash
+ls                         # main.tf  terraform.tfstate  .terraform  .terraform.lock.hcl
+terraform state list       # kubernetes_namespace_v1.env
+terraform show             # what Terraform believes exists, with every attribute
+```
+| File | What it is |
 |---|---|
-| [`terraform/main.tf`](infra-repo/terraform/main.tf) | the whole environment in two blocks: *a place* (module `environment`) and *the app* (module `app`) |
-| [`modules/environment/main.tf`](infra-repo/terraform/modules/environment/main.tf) | the **landing zone**: namespace (Pod Security `restricted`), quota, defaults, default-deny network, an on-call role |
-| [`modules/app/main.tf`](infra-repo/terraform/modules/app/main.tf) | the app = the **same Helm chart** the pipeline uses; Terraform decides where and how big |
-| [`envs/dev.tfvars`](infra-repo/terraform/envs/dev.tfvars) vs [`prod.tfvars`](infra-repo/terraform/envs/prod.tfvars) | **only the numbers differ**: replicas, autoscaling, quota. One blueprint, three sizes. |
-| [`versions.tf`](infra-repo/terraform/versions.tf) | the **backend**: where the notebook (state) lives |
+| `terraform.tfstate` | the **notebook**: what Terraform built. Right now it is a file on **your laptop** (we fix that in Stage 4) |
+| `.terraform/` | the downloaded plugins (do not commit it) |
+| `.terraform.lock.hcl` | the exact plugin versions, so everyone on the team gets the same ones (**do** commit it) |
 
-**Look inside the notebook (state) and its lock:**
-```bash
-kubectl -n tfstate get secret,lease           # tfstate-default-iac-dev  (the state)   lock-tfstate-default-iac-dev  (the lock)
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev status
-```
-Why a **module**? `environment` is written once and used for dev, staging and prod. Why a **Secret in the cluster** for state? A laptop file is lost with the laptop and cannot be locked; here it is shared, backed up with the cluster, and locked.
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 1`
+💡 **You just learned:** `init → plan → apply` · Terraform shows the drawing **before** it builds · applying twice changes nothing · where the state lives.
 
-## ✏️ Step 3: change something safely, then catch a hand-edit ⭐ (10 minutes)
-**A planned change.** Give dev more room: the quota says `pods = 6`; make it 8. One command edits the file (and removes the backup copy `sed` makes):
-```bash
-sed -i.bak 's/pods *= *6/pods = 8/' cloud-native-ops/projects/infra-factory/infra-repo/terraform/envs/dev.tfvars && rm cloud-native-ops/projects/infra-factory/infra-repo/terraform/envs/dev.tfvars.bak
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev plan
-```
-✔ `Plan: 0 to add, 1 to change, 0 to destroy.` and the only change is `"pods" = "6" -> "8"`: nothing else is touched.
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev apply
-```
-```bash
-kubectl -n iac-dev get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}'; echo
-```
-✔ It prints `8`.
-🔙 **Undo** (the file goes back to what the course ships, then Terraform follows). Do this before the hand-edit below:
-```bash
-git checkout -- cloud-native-ops/projects/infra-factory/infra-repo/terraform/envs/dev.tfvars
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev plan
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev apply
-```
-✔ The quota prints `6` again (same `kubectl ... jsonpath` command as above).
+---
+## Stage 2: Variables, outputs, and a plan that warns you (15 min)
+🎬 **The situation.** Staging and prod will need the same file with different values. Hard-coding `chai-dev` will not do.
 
-**A hand-edit (ClickOps).** Someone "just fixes it quickly":
-```bash
-kubectl -n iac-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev drift
-```
-✔ A diff `"pods" = "60" -> "6"` and the line `• DRIFT: someone changed the cluster by hand`. The exit code is 2 (`echo $?` right after prints `2`).
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev plan
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev apply
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev drift
-```
-✔ `✔ no drift: the cluster matches the code` (exit code 0). The blueprint won; the hand-edit is undone.
-In real teams a scheduled job runs the drift check every night and tells a human. In Step 6 the pipeline has a `drift-check` action that does exactly this.
+🧠 **The idea.** A **variable** is an input, a **local** is a named calculation, an **output** is a result you can read afterwards. Teams split a project into the usual files: `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`.
 
-## 🛂 Step 4: the building inspector ⭐ (10 minutes)
-The rules are in [`policy/plan.rego`](infra-repo/policy/plan.rego): no namespace without an **owner** and **cost-center**, no image tagged `latest`, prod needs **≥ 2 replicas and a PodDisruptionBudget**, the autoscaler **ceiling is 10**. They read the plan as JSON:
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev plan
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev policy
-```
-✔ `8 tests, 7 passed, 1 warning, 0 failures` and `✔ the inspector approves the plan` (the warning is about tracing: fine). Now try to break the rules **in a throwaway experiment file** (nothing committed; `/tmp` is outside the repo):
-```bash
-printf 'replicas = 1\nautoscaling = { enabled = true, min = 2, max = 20, cpu = 70 }\n' > /tmp/bad.tfvars
-```
-```bash
-EXTRA_VAR_FILE=/tmp/bad.tfvars ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
-```
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod policy
-```
-```
-FAIL - ... autoscaling maxReplicas 20 is above the allowed 10
-FAIL - ... production must run at least 2 replicas
-8 tests, 5 passed, 1 warning, 2 failures, 0 exceptions
-```
-✔ Two FAIL lines. **Nothing was built.** The inspector stopped it at the drawing. ✖ No FAIL? → did the `printf` line run? Check `cat /tmp/bad.tfvars`. Also run the policy's own unit tests:
-```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh dev policy-test
-```
-✔ `9 tests, 9 passed, 0 warnings, 0 failures`. Then add **your own rule**: for example *"a namespace named `iac-prod` must have a ResourceQuota with at least 4 pods"*. Write it, add a test, run both.
+✍️ **Write** three new files and **replace** `main.tf` with the short version (the tool blocks moved to `versions.tf`):
 
-## 🚀 Step 5: dev → staging → prod ⭐ (10 minutes)
+📄 **`versions.tf`**
+<!--file stage-2/versions.tf-->
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
+    }
+  }
+}
+
+provider "kubernetes" {
+  config_path = "~/.kube/config"
+}
+```
+📄 **`variables.tf`**
+<!--file stage-2/variables.tf-->
+```hcl
+variable "env" {
+  description = "Which environment this is: dev, staging or prod."
+  type        = string
+  default     = "dev"
+}
+
+variable "owner" {
+  description = "The team that answers when it breaks."
+  type        = string
+  default     = "chai-platform-team"
+}
+
+variable "cost_center" {
+  description = "Who pays for it."
+  type        = string
+  default     = "CC-1001"
+}
+```
+📄 **`main.tf`** (replace the whole file)
+<!--file stage-2/main.tf-->
+```hcl
+locals {
+  namespace = "chai-${var.env}"
+}
+
+resource "kubernetes_namespace_v1" "env" {
+  metadata {
+    name = local.namespace
+
+    labels = {
+      "z2h/owner"       = var.owner
+      "z2h/cost-center" = var.cost_center
+      "z2h/env"         = var.env
+    }
+  }
+}
+```
+📄 **`outputs.tf`**
+<!--file stage-2/outputs.tf-->
+```hcl
+output "namespace" {
+  description = "The namespace Terraform manages."
+  value       = kubernetes_namespace_v1.env.metadata[0].name
+}
+```
+
+▶ **Run**
 ```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh staging plan
+terraform fmt && terraform validate
+terraform plan
+```
+🔮 **Predict:** you only *reorganised* the code. Will Terraform want to change the namespace?
+👀 **You should see:** the namespace is **not** touched (same name, same labels). The only difference is the new output:
+```
+Changes to Outputs:
+  + namespace = "chai-dev"
+```
+Outputs are stored when you apply, so apply it:
+```bash
+terraform apply
+terraform output namespace      # "chai-dev"
+```
+🔍 **Understand: the plan that warns you.** Pretend someone asks for a different environment. **Only plan; do NOT apply this:**
+```bash
+terraform plan -var env=staging
+```
+👀 **You should see** (shortened):
+```
+  # kubernetes_namespace_v1.env must be replaced
+-/+ resource "kubernetes_namespace_v1" "env" {
+      ~ metadata {
+          ~ name = "chai-dev" -> "chai-staging" # forces replacement
+  ...
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+<details><summary>Why destroy and create?</summary>
+
+A namespace's **name is its identity**; Kubernetes cannot rename it. So Terraform says it must **destroy `chai-dev` and create a new one**. In a real company that could delete a database. **This is why you always read the plan.** The words to look for: `forces replacement`, `must be replaced`, `destroy`.
+</details>
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 2`
+💡 **You just learned:** variables, locals, outputs · the usual file layout · refactoring that changes nothing shows `No changes` · how to spot a destructive change in a plan.
+
+---
+## Stage 3: The landing zone, and catching a hand-edit (25 min)
+🎬 **The situation.** An environment is more than a name. Before any app lands, it needs **rules**: a fair-share limit, sensible defaults, and a locked front door.
+
+🧠 **The idea.** One resource can refer to another (`kubernetes_namespace_v1.env.metadata[0].name`). That reference tells Terraform the **order**: the namespace first, then the things inside it.
+
+✍️ **Write** (replace `main.tf`, and add one variable to `variables.tf`):
+
+📄 **`variables.tf`** (replace)
+<!--file stage-3/variables.tf-->
+```hcl
+variable "env" {
+  description = "Which environment this is: dev, staging or prod."
+  type        = string
+  default     = "dev"
+}
+
+variable "owner" {
+  description = "The team that answers when it breaks."
+  type        = string
+  default     = "chai-platform-team"
+}
+
+variable "cost_center" {
+  description = "Who pays for it."
+  type        = string
+  default     = "CC-1001"
+}
+
+variable "pod_limit" {
+  description = "The most Pods this environment may run at the same time."
+  type        = number
+  default     = 6
+}
+```
+📄 **`main.tf`** (replace)
+<!--file stage-3/main.tf-->
+```hcl
+locals {
+  namespace = "chai-${var.env}"
+
+  labels = {
+    "z2h/owner"       = var.owner
+    "z2h/cost-center" = var.cost_center
+    "z2h/env"         = var.env
+  }
+}
+
+# The place.
+resource "kubernetes_namespace_v1" "env" {
+  metadata {
+    name   = local.namespace
+    labels = local.labels
+  }
+}
+
+# Fair share: the whole namespace may not run more than this many Pods.
+resource "kubernetes_resource_quota_v1" "budget" {
+  metadata {
+    name      = "environment-budget"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    hard = {
+      pods = var.pod_limit
+    }
+  }
+
+  # After creating a quota the provider waits for the cluster to fill in its numbers. A busy cluster can be slow.
+  timeouts {
+    create = "5m"
+  }
+}
+
+# Defaults for a container that forgot to say what it needs, so nothing ever runs with no limits at all.
+resource "kubernetes_limit_range_v1" "defaults" {
+  metadata {
+    name      = "container-defaults"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    limit {
+      type = "Container"
+
+      default = {
+        memory = "128Mi"
+      }
+
+      default_request = {
+        cpu    = "25m"
+        memory = "48Mi"
+      }
+    }
+  }
+}
+
+# Default deny: nobody may talk to Pods in here unless a later rule allows it.
+resource "kubernetes_network_policy_v1" "default_deny" {
+  metadata {
+    name      = "default-deny-ingress"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    pod_selector {}
+    policy_types = ["Ingress"]
+  }
+}
+```
+▶ **Run**
+```bash
+terraform fmt && terraform validate
+terraform plan
+```
+👀 **You should see:** `Plan: 3 to add, 0 to change, 0 to destroy.` The namespace already exists, so only the **three new things** are added: a ResourceQuota, a LimitRange and a NetworkPolicy.
+```bash
+terraform apply
+kubectl -n chai-dev get resourcequota,limitrange,networkpolicy
+terraform state list
+terraform state show kubernetes_resource_quota_v1.budget
+```
+```
+NAME                                 AGE   REQUEST     LIMIT
+resourcequota/environment-budget     10s   pods: 0/6
+
+NAME                                      CREATED AT
+limitrange/container-defaults             2026-...
+
+NAME                                              POD-SELECTOR   AGE
+networkpolicy.networking.k8s.io/default-deny-ingress   <none>   10s
+```
+🔍 **Understand: the hand-edit (drift).** A tired colleague "just fixes it quickly" with `kubectl`, bypassing your code:
+```bash
+kubectl -n chai-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'
+kubectl -n chai-dev get resourcequota environment-budget       # pods: 0/60  ← the stall is now bigger than the blueprint
+terraform plan
+```
+👀 **You should see:** Terraform **notices** and shows the difference:
+```
+  # kubernetes_resource_quota_v1.budget will be updated in-place
+  ~ resource "kubernetes_resource_quota_v1" "budget" {
+      ~ spec {
+          ~ hard = {
+              ~ "pods" = "60" -> "6"
+  ...
+Plan: 0 to add, 1 to change, 0 to destroy.
+```
+**This is drift:** the real world no longer matches the code. The code wins:
+```bash
+terraform apply
+kubectl -n chai-dev get resourcequota environment-budget       # pods: 0/6  ← put back
+```
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 3`
+💡 **You just learned:** references create order · `state list` / `state show` · **drift** appears in `plan` and `apply` repairs it · why teams stop people editing production by hand.
+
+---
+## Stage 4: State in the cluster, and the lock (20 min)
+🎬 **The situation.** Your notebook (`terraform.tfstate`) is a file on your laptop. Laptop lost? The architect forgets everything and builds a second stall. Two people apply at once? They corrupt it. It must be **shared, safe and locked**.
+
+🧠 **The idea.** Terraform can keep its state in a **backend**. Here the backend is a Kubernetes **Secret** in the `tfstate` namespace (made by `up.sh --basic`), and a **Lease** acts as the lock. (A company would use a cloud storage bucket: the idea is the same.)
+
+✍️ **Write** (replace `versions.tf`: the only new lines are the `backend` block):
+
+📄 **`versions.tf`** (replace)
+<!--file stage-4/versions.tf-->
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
+    }
+  }
+
+  # Terraform's memory now lives in a Secret INSIDE the cluster (namespace tfstate), with a Lease as the lock.
+  backend "kubernetes" {
+    secret_suffix = "chai"
+    namespace     = "tfstate"
+    config_path   = "~/.kube/config"
+  }
+}
+
+provider "kubernetes" {
+  config_path = "~/.kube/config"
+}
+```
+▶ **Run** (it will ask to copy your existing state: type `yes`):
+```bash
+terraform init -migrate-state
+kubectl -n tfstate get secret
+rm -f terraform.tfstate terraform.tfstate.backup     # the local copy is no longer the truth
+terraform plan
+```
+👀 **You should see:** `Successfully configured the backend "kubernetes"!`, then a Secret called `tfstate-default-chai`, and finally `No changes.` The memory moved and nothing was lost.
+
+🔍 **Understand: the lock.** You need two terminals, both in `~/chai-infra`.
+1. **Terminal 1:** `terraform apply -var pod_limit=8`. When it asks *Do you want to perform these actions?* **do not answer.** It is holding the lock while it waits.
+2. **Terminal 2:** `terraform plan`
+👀 **You should see** in Terminal 2:
+```
+Error: Error acquiring the state lock
+...
+Lock Info:
+  ID:        ...
+  Operation: OperationTypeApply
+  Who:       you@your-laptop
+```
+Terraform **refused a second writer**. Now type `no` in Terminal 1 (*Apply cancelled*) and run `terraform plan` in Terminal 2 again: it works, because the lock is released.
+> ⚠️ `terraform force-unlock` exists for a crashed run. Use it only when you are **sure** nobody is applying.
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 4`
+💡 **You just learned:** why state must be remote · how to migrate it · the lock in action · what a lock error means.
+
+---
+## Stage 5: Modules, three environments, and `moved` (30 min)
+🎬 **The situation.** Now staging and prod. Copy-pasting `main.tf` three times is how drift starts. You need **one blueprint used three times**, **without rebuilding dev**.
+
+🧠 **The idea.** A **module** is a folder of Terraform you call like a function. `for_each` calls it once per environment in a map. A **`moved`** block tells Terraform "this thing is the same object, just at a new address", so nothing is destroyed.
+
+✍️ **Write.** First the module: **the same four resources, now in their own folder** (note how `variables.tf` becomes its *inputs*):
+```bash
+mkdir -p modules/environment
+```
+📄 **`modules/environment/variables.tf`**
+<!--file stage-5/modules/environment/variables.tf-->
+```hcl
+variable "env" {
+  description = "Which environment this is: dev, staging or prod."
+  type        = string
+}
+
+variable "owner" {
+  description = "The team that answers when it breaks."
+  type        = string
+}
+
+variable "cost_center" {
+  description = "Who pays for it."
+  type        = string
+}
+
+variable "pod_limit" {
+  description = "The most Pods this environment may run at the same time."
+  type        = number
+}
+```
+📄 **`modules/environment/main.tf`**
+<!--file stage-5/modules/environment/main.tf-->
+```hcl
+locals {
+  namespace = "chai-${var.env}"
+
+  labels = {
+    "z2h/owner"       = var.owner
+    "z2h/cost-center" = var.cost_center
+    "z2h/env"         = var.env
+  }
+}
+
+# The place.
+resource "kubernetes_namespace_v1" "env" {
+  metadata {
+    name   = local.namespace
+    labels = local.labels
+  }
+}
+
+# Fair share: the whole namespace may not run more than this many Pods.
+resource "kubernetes_resource_quota_v1" "budget" {
+  metadata {
+    name      = "environment-budget"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    hard = {
+      pods = var.pod_limit
+    }
+  }
+
+  # After creating a quota the provider waits for the cluster to fill in its numbers. A busy cluster can be slow.
+  timeouts {
+    create = "5m"
+  }
+}
+
+# Defaults for a container that forgot to say what it needs, so nothing ever runs with no limits at all.
+resource "kubernetes_limit_range_v1" "defaults" {
+  metadata {
+    name      = "container-defaults"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    limit {
+      type = "Container"
+
+      default = {
+        memory = "128Mi"
+      }
+
+      default_request = {
+        cpu    = "25m"
+        memory = "48Mi"
+      }
+    }
+  }
+}
+
+# Default deny: nobody may talk to Pods in here unless a later rule allows it.
+resource "kubernetes_network_policy_v1" "default_deny" {
+  metadata {
+    name      = "default-deny-ingress"
+    namespace = kubernetes_namespace_v1.env.metadata[0].name
+  }
+
+  spec {
+    pod_selector {}
+    policy_types = ["Ingress"]
+  }
+}
+```
+📄 **`modules/environment/outputs.tf`**
+<!--file stage-5/modules/environment/outputs.tf-->
+```hcl
+output "namespace" {
+  description = "The namespace this module manages."
+  value       = kubernetes_namespace_v1.env.metadata[0].name
+}
+```
+Now the root folder: **replace** `main.tf`, `variables.tf` and `outputs.tf`, and **add** `moved.tf`:
+
+📄 **`main.tf`** (replace)
+<!--file stage-5/main.tf-->
+```hcl
+# One blueprint (the module), used once per environment in the map.
+module "environment" {
+  source   = "./modules/environment"
+  for_each = var.environments
+
+  env         = each.key
+  owner       = var.owner
+  cost_center = var.cost_center
+  pod_limit   = each.value.pod_limit
+}
+```
+📄 **`variables.tf`** (replace)
+<!--file stage-5/variables.tf-->
+```hcl
+variable "owner" {
+  description = "The team that answers when it breaks."
+  type        = string
+  default     = "chai-platform-team"
+}
+
+variable "cost_center" {
+  description = "Who pays for it."
+  type        = string
+  default     = "CC-1001"
+}
+
+variable "environments" {
+  description = "The environments to build, and how big each one is."
+  type = map(object({
+    pod_limit = number
+  }))
+  default = {
+    dev = { pod_limit = 6 }
+  }
+}
+```
+📄 **`outputs.tf`** (replace)
+<!--file stage-5/outputs.tf-->
+```hcl
+output "namespaces" {
+  description = "Every environment's namespace."
+  value       = { for name, env in module.environment : name => env.namespace }
+}
+```
+📄 **`moved.tf`**
+<!--file stage-5/moved.tf-->
+```hcl
+# The four things we built in stage 3 now live inside the module. "moved" tells Terraform: same objects, new address.
+# Without these, Terraform would DESTROY them and build new ones.
+moved {
+  from = kubernetes_namespace_v1.env
+  to   = module.environment["dev"].kubernetes_namespace_v1.env
+}
+
+moved {
+  from = kubernetes_resource_quota_v1.budget
+  to   = module.environment["dev"].kubernetes_resource_quota_v1.budget
+}
+
+moved {
+  from = kubernetes_limit_range_v1.defaults
+  to   = module.environment["dev"].kubernetes_limit_range_v1.defaults
+}
+
+moved {
+  from = kubernetes_network_policy_v1.default_deny
+  to   = module.environment["dev"].kubernetes_network_policy_v1.default_deny
+}
+```
+▶ **Run**
+```bash
+terraform init          # "Initializing modules..." : a module is something init must fetch
+terraform fmt -recursive && terraform validate
+terraform plan
+```
+🔮 **Predict:** you moved *everything* into a module. Will Terraform rebuild dev?
+👀 **You should see:** `Plan: 0 to add, 0 to change, 0 to destroy.` with lines like `# kubernetes_namespace_v1.env has moved to module.environment["dev"]...`. Dev was **moved, not rebuilt.**
+
+🔍 **Understand: what `moved` just saved you.** Switch it off and **only plan** (never apply this):
+```bash
+mv moved.tf moved.tf.off && terraform plan
+mv moved.tf.off moved.tf
+```
+<details><summary>What do you see, and why does it matter?</summary>
+
+`Plan: 4 to add, 0 to change, 4 to destroy.` Without `moved`, Terraform sees four resources **disappear** from the old addresses and four **appear** at the new ones, so it would **destroy dev and build a new one**. `moved` is how you refactor a live system safely. Put the file back (the second command above) and plan again: back to 0.
+</details>
+
+**Now the three environments.** The map in `variables.tf` only has dev. Override it with a values file, `terraform.tfvars`, which Terraform loads by itself:
+
+📄 **`terraform.tfvars`**
+<!--file stage-5/terraform.tfvars-->
+```hcl
+environments = {
+  dev     = { pod_limit = 6 }
+  staging = { pod_limit = 10 }
+  prod    = { pod_limit = 20 }
+}
 ```
 ```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh staging apply
+terraform plan          # 8 to add: staging and prod, 4 things each. Dev is untouched.
+terraform apply
+kubectl get ns -l z2h/owner
+kubectl get resourcequota -A
+terraform output namespaces
+```
+👀 **You should see:** three namespaces (`chai-dev`, `chai-staging`, `chai-prod`) and quotas of **6, 10 and 20** Pods: **same blueprint, different size, by data not by code.**
+> 🧩 *Other ways teams do this:* a separate folder or state per environment, or Terraform *workspaces*. We used one map and one state because it is the simplest to see end to end. Bigger companies often prefer separate states so a mistake in staging can never touch prod.
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 5`
+💡 **You just learned:** modules · `for_each` · `moved` (refactor without rebuilding) · tfvars · how one blueprint becomes many environments.
+
+---
+## Stage 6: Adopt what already exists with `import` (15 min)
+🎬 **The situation.** A colleague, months ago, created a namespace `chai-legacy` by hand with `kubectl`. It is real, it is in use, and **Terraform has never heard of it.** You must bring it under code **without deleting it**.
+```bash
+kubectl create namespace chai-legacy      # (playing the colleague)
+```
+✍️ **First, the naive way.** Describe it as a resource and apply. Create `legacy.tf` with **only** this:
+```hcl
+resource "kubernetes_namespace_v1" "legacy" {
+  metadata {
+    name = "chai-legacy"
+  }
+}
 ```
 ```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
+terraform plan          # "1 to add": Terraform thinks it must CREATE it
+terraform apply         # type yes ...
+```
+👀 **You should see** the failure: `Error: namespaces "chai-legacy" already exists`. Terraform does not know it is the same object.
+
+✍️ **The right way.** Replace `legacy.tf` with this: an **`import` block** says "this already exists, take it over", and the resource now also carries the owner labels it never had:
+
+📄 **`legacy.tf`** (replace)
+<!--file stage-6/legacy.tf-->
+```hcl
+# A colleague created this namespace by hand with kubectl. "import" tells Terraform: this already exists, take it over.
+import {
+  to = kubernetes_namespace_v1.legacy
+  id = "chai-legacy"
+}
+
+resource "kubernetes_namespace_v1" "legacy" {
+  metadata {
+    name = "chai-legacy"
+
+    labels = {
+      "z2h/owner"       = var.owner
+      "z2h/cost-center" = var.cost_center
+      "z2h/env"         = "legacy"
+    }
+  }
+}
 ```
 ```bash
-./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod apply
+terraform plan
+terraform apply
+kubectl get ns chai-legacy --show-labels
 ```
-✔ Each plan says `Plan: 8 to add, 0 to change, 0 to destroy.` and each apply ends `✔ applied`. Now check all three environments at once:
+👀 **You should see** in the plan: `1 to import` and a small `update in-place` (adding the labels). After apply: `1 imported`. The namespace was **never deleted**; it is now managed, and labelled with owner and cost centre.
+> Older Terraform (before 1.5) did this with the command `terraform import ADDRESS ID`. The `import` block is the modern, reviewable version.
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 6`
+💡 **You just learned:** `import` adopts existing infrastructure · the plan shows what will change when you adopt it · why "just write the resource" is not enough.
+
+---
+## Stage 7: Deploy the containerised app with Terraform and Helm (30 min)
+🎬 **The situation.** Environments exist. Now the **application** must run in each, **sized per environment** (1 Pod in dev, 2 in staging, 3 in prod), from the same Helm chart a pipeline would use.
+
+🧠 **The idea.** Terraform has a Helm provider: a `helm_release` resource installs a chart. So **one tool describes both the platform and what runs on it.**
+
+**Get ready (3 minutes, once):** the app image must exist in the in-cluster registry. This also installs a small registry and builds the Chai Stall image *inside* your cluster:
 ```bash
-./cloud-native-ops/projects/infra-factory/scripts/verify.sh
+cd ~/docker-k8s-zero-to-hero      # (your course folder: run this from where you cloned it)
+./cloud-native-ops/projects/infra-factory/scripts/up.sh
+cp -r cicd-observability/k8s/chart/chai-stall ~/chai-infra/chart        # the Helm chart, into YOUR folder
+cd ~/chai-infra
 ```
-✔ Three `Environment:` blocks (dev, staging, prod), then `✔ Everything checks out.`
+✍️ **Write**: replace `versions.tf` and `variables.tf` (the map gains `replicas`, and there are two image variables), replace `terraform.tfvars`, and add `app.tf`:
+
+📄 **`versions.tf`** (replace)
+<!--file stage-7/versions.tf-->
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.17"
+    }
+  }
+
+  backend "kubernetes" {
+    secret_suffix = "chai"
+    namespace     = "tfstate"
+    config_path   = "~/.kube/config"
+  }
+}
+
+provider "kubernetes" {
+  config_path = "~/.kube/config"
+}
+
+provider "helm" {
+  kubernetes {
+    config_path = "~/.kube/config"
+  }
+}
+```
+📄 **`variables.tf`** (replace)
+<!--file stage-7/variables.tf-->
+```hcl
+variable "owner" {
+  description = "The team that answers when it breaks."
+  type        = string
+  default     = "chai-platform-team"
+}
+
+variable "cost_center" {
+  description = "Who pays for it."
+  type        = string
+  default     = "CC-1001"
+}
+
+variable "environments" {
+  description = "The environments to build, and how big each one is."
+  type = map(object({
+    pod_limit = number
+    replicas  = number
+  }))
+  default = {
+    dev = { pod_limit = 6, replicas = 1 }
+  }
+}
+
+variable "image_repository" {
+  description = "Where the app image lives (the registry inside your cluster)."
+  type        = string
+  default     = "localhost:30500/chai-stall"
+}
+
+variable "image_tag" {
+  description = "Which version of the app to run. Never use latest."
+  type        = string
+  default     = "1.5.0"
+}
+```
+📄 **`terraform.tfvars`** (replace)
+<!--file stage-7/terraform.tfvars-->
+```hcl
+environments = {
+  dev     = { pod_limit = 6, replicas = 1 }
+  staging = { pod_limit = 10, replicas = 2 }
+  prod    = { pod_limit = 20, replicas = 3 }
+}
+```
+📄 **`app.tf`**
+<!--file stage-7/app.tf-->
+```hcl
+# The application itself, released by Terraform into each environment's namespace.
+resource "helm_release" "chai_stall" {
+  for_each = var.environments
+
+  name      = "chai-stall"
+  namespace = module.environment[each.key].namespace
+  chart     = "${path.module}/chart"
+  timeout   = 300
+
+  set {
+    name  = "image.repository"
+    value = var.image_repository
+  }
+
+  set {
+    name  = "image.tag"
+    value = var.image_tag
+  }
+
+  set {
+    name  = "replicaCount"
+    value = each.value.replicas
+  }
+}
+```
+▶ **Run**
 ```bash
-kubectl get ns -l app.kubernetes.io/managed-by=terraform --show-labels | cut -c1-120
+terraform init          # downloads the helm plugin
+terraform fmt -recursive && terraform validate
+terraform plan          # 3 to add: one release per environment
+terraform apply         # about 1 to 2 minutes: it waits until the Pods are Ready
 ```
-Compare `kubectl -n iac-dev get deploy` with `kubectl -n iac-prod get deploy,hpa,pdb`. Same chart, different tfvars: prod has 2+ Pods, an **autoscaler** and a **PodDisruptionBudget**. That is the whole promise of IaC: *the environments differ only where you wrote down that they differ*.
-
-## 🏭 Step 6: the pipeline (30 minutes, needs the full platform)
-Now let a robot do it, with a human approval in the middle.
+👀 **You should see** (names differ):
 ```bash
-./cloud-native-ops/projects/infra-factory/scripts/up.sh --pipeline     # Jenkins + Git server + YOUR ~/infra repo + the job
-./cicd-observability/scripts/forward.sh start                         # opens Jenkins (8081) and the Git server (3001)
+kubectl get pods -A -l app.kubernetes.io/name=chai-stall
+helm list -A
 ```
-Open Jenkins http://localhost:8081 (login `admin` / `z2h-jenkins`) → click **infra-terraform**.
-**The first run is automatic** (Jenkins only learns the parameters by running once). ✔ It ends green with `👋 First run: the parameters are now registered. Nothing was changed.` ✖ Still running after 2 minutes? → wait; the first run pulls the build Pod's images. Then in the left menu click **Build with Parameters**.
+```
+NAMESPACE      NAME                          READY   STATUS
+chai-dev       chai-stall-...-xxxxx          1/1     Running
+chai-staging   chai-stall-...-xxxxx          1/1     Running      (2 Pods)
+chai-prod      chai-stall-...-xxxxx          1/1     Running      (3 Pods)
+```
+**Open it:** `kubectl -n chai-dev port-forward svc/chai-stall 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see ☕ **Chai Stall**, its version, and the Pod that served you.
 
-| Field | What it does | Leave as |
-|---|---|---|
-| **TARGET_ENV** | which environment: `dev`, `staging`, `prod` | per row below |
-| **ACTION** | `plan-only` changes nothing; `plan-and-apply`; `drift-check`; `destroy` | per row below |
-| **IMAGE_TAG** | the app version Terraform runs (never `latest`) | `1.5.0` (the image `up.sh` built) |
-| **REQUIRE_APPROVAL** | ticked = the build stops and waits for you; prod always waits | ticked |
+🔍 **Understand: change the app by changing a number.**
+1. In `terraform.tfvars` change dev's `replicas = 1` to `replicas = 2`, then:
+```bash
+terraform plan          # ~ set { ~ value = "1" -> "2" }   : only the replica count changes
+terraform apply
+kubectl -n chai-dev get pods          # a second Pod appears
+```
+2. **A new version** rolls out as a rolling update. First build the new image, then apply with the new tag **for one run only**:
+```bash
+cd ~/docker-k8s-zero-to-hero && ./cicd-observability/scripts/ensure-image.sh 1.5.1 && cd ~/chai-infra
+terraform apply -var image_tag=1.5.1
+helm history chai-stall -n chai-dev          # two revisions: Terraform and Helm agree
+terraform apply                              # no -var: back to 1.5.0 (rolling update again)
+```
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 7`
+💡 **You just learned:** one tool for platform **and** application · per-environment sizing by data · a version change is a one-line plan · Terraform's view and Helm's view of a release agree.
 
-When a build says **Input requested**, open the build, click **Apply**. Try these, in this order (each takes 30 to 90 seconds):
+---
+## Stage 8: A policy that refuses a bad plan (25 min)
+🎬 **The situation.** Plans are reviewed by humans, and humans miss things. A **robot inspector** should read every plan and refuse the dangerous ones **before** anything is built.
 
-| Try | Parameters | What you see (measured on a laptop) |
-|---|---|---|
-| a safe look | `TARGET_ENV=dev` `ACTION=plan-only` | green; `No changes. Your infrastructure matches the configuration.`; policy `8 tests, 7 passed, 1 warning, 0 failures` |
-| a real change | `TARGET_ENV=dev` `ACTION=plan-and-apply` | plan → policy → **⏸ Approval** (click **Apply**) → apply → verify; green |
-| the inspector says no | `IMAGE_TAG=latest` with `plan-and-apply` | **red** at *Policy check*: `image tag "latest" is not allowed`; *Approval* and *Apply* are skipped: nothing changed, nobody was asked |
-| catch a hand-edit | run this first, then `ACTION=drift-check`: `kubectl -n iac-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'` | **red**; the log shows `"pods" = "60" -> "6"` and `• DRIFT: someone changed the cluster by hand`. Undo: run `plan-and-apply` (approve): the code wins |
-| a new version | first `./cicd-observability/scripts/ensure-image.sh 1.5.1` (about 1 minute), then `IMAGE_TAG=1.5.1` with `plan-and-apply` | green; check: `kubectl -n iac-dev get deploy chai-stall -o jsonpath='{.spec.template.spec.containers[0].image}'` prints `localhost:30500/chai-stall:1.5.1` |
+🧠 **The idea.** Terraform can print a plan as **JSON**. **Policy as code** (OPA/Rego, run by a tool called `conftest`) reads that JSON and applies your rules. Needs Docker (it runs `conftest` in a container).
 
-> 🔁 **Did you do Infra Factory before, so `~/infra` already exists?** `up.sh --pipeline` then says `~/infra already exists: skipping`, and your copy keeps its **old `Jenkinsfile`** (its first run ends red and its default image version may not exist) and the old chart-path setting (which makes the drift check cry wolf). Refresh the two files **without losing your other work** (this replaces any change you made to those two files yourself):
-> ```bash
-> cp ./cloud-native-ops/projects/infra-factory/infra-repo/Jenkinsfile ~/infra/Jenkinsfile
-> ```
-> ```bash
-> cp ./cloud-native-ops/projects/infra-factory/infra-repo/terraform/modules/app/main.tf ~/infra/terraform/modules/app/main.tf
-> ```
-> ```bash
-> git -C ~/infra commit -am "the course's newest Jenkinsfile and app module"
-> ```
-> ```bash
-> git -C ~/infra push
-> ```
+✍️ **Write** `policy/plan.rego` (three rules; read them: each one is plain English with a `deny` in front):
+```bash
+mkdir -p policy
+```
+📄 **`policy/plan.rego`**
+<!--file stage-8/policy/plan.rego-->
+```rego
+# Policy as code. Terraform can print what it is ABOUT to do as JSON; these rules read it and refuse a bad plan
+# BEFORE anything touches the cluster.
+package main
 
-Read the pipeline: [`infra-repo/Jenkinsfile`](infra-repo/Jenkinsfile). It runs the **same** `scripts/tf.sh` you ran by hand, in a Pod whose identity is `terraform-runner`: [`platform/00-tfstate-and-runner.yaml`](platform/00-tfstate-and-runner.yaml) shows what it may and may not do (it can build namespaces; it **cannot** touch nodes or read Secrets elsewhere: `verify.sh` proves both). Change something in `~/infra`, `git commit`, `git push`, and run the job again: **change management with a trail**.
+import rego.v1
 
-**The image's life** is part of this loop too: *build* (Kaniko, in the Ship It project) → *tag* (a version, never `latest`) → *scan* (Trivy) → *deploy by tag* (this pipeline) → *roll back by tag* (put the old tag back in Git, run again).
+# Everything the plan will create or update.
+changes contains rc if {
+	some rc in input.resource_changes
+	rc.change.after != null
+}
+
+# 1. Every namespace says who owns it and who pays.
+deny contains msg if {
+	some rc in changes
+	rc.type == "kubernetes_namespace_v1"
+	some label in ["z2h/owner", "z2h/cost-center"]
+	object.get(rc.change.after.metadata[0].labels, label, "") == ""
+	msg := sprintf("%s: the namespace has no %q label (who owns it? who pays?)", [rc.address, label])
+}
+
+# 2. Never deploy an image called "latest": nobody can say which version is running.
+deny contains msg if {
+	some rc in changes
+	rc.type == "helm_release"
+	some s in rc.change.after.set
+	s.name == "image.tag"
+	s.value == "latest"
+	msg := sprintf("%s: the image tag is \"latest\"", [rc.address])
+}
+
+# 3. Production runs at least two copies.
+deny contains msg if {
+	some rc in changes
+	rc.type == "helm_release"
+	rc.index == "prod"
+	some s in rc.change.after.set
+	s.name == "replicaCount"
+	to_number(s.value) < 2
+	msg := sprintf("%s: production must run at least 2 replicas (it has %v)", [rc.address, s.value])
+}
+```
+▶ **Run**: make a plan, turn it into JSON, ask the inspector:
+```bash
+terraform plan -out=tfplan
+terraform show -json tfplan > plan.json
+docker run --rm -v "$PWD":/p -w /p openpolicyagent/conftest:v0.62.0 test --policy policy plan.json
+```
+👀 **You should see:** `0 failures` (the exact test count may differ): the inspector approves a normal plan.
+
+🔍 **Understand: now try to sneak a mistake through.** Ask for the image tag `latest` (**plan only, never apply it**):
+```bash
+terraform plan -var image_tag=latest -out=tfplan
+terraform show -json tfplan > plan.json
+docker run --rm -v "$PWD":/p -w /p openpolicyagent/conftest:v0.62.0 test --policy policy plan.json
+rm tfplan plan.json
+```
+👀 **You should see:** `FAIL ... the image tag is "latest"`, once per environment. **Nothing was built:** the inspector stopped it at the drawing.
+
+🏆 **Your turn: write one more rule.** *"No environment may have a pod limit above 50."* Hint: the quota is a `kubernetes_resource_quota_v1` resource; in the JSON its value is at `rc.change.after.spec[0].hard.pods`. Add the rule, set a limit of 60 in `terraform.tfvars` (**plan only**), and watch it fail. Then put the value back.
+<details><summary>A solution</summary>
+
+```rego
+deny contains msg if {
+	some rc in changes
+	rc.type == "kubernetes_resource_quota_v1"
+	to_number(rc.change.after.spec[0].hard.pods) > 50
+	msg := sprintf("%s: a pod limit above 50 is not allowed", [rc.address])
+}
+```
+</details>
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 8`
+💡 **You just learned:** a plan is data you can inspect · policy as code gives a gate **before** `apply` · cheap, early, automatic.
+
+---
+## Stage 9: The same commands in a pipeline, with a human approval (30 min, optional)
+🎬 **The situation.** In a company nobody applies from a laptop. A **pipeline** runs the commands and a **human clicks approve** between *plan* and *apply*.
+
+🧠 **The idea.** Everything the pipeline does, **you already typed**:
+| Pipeline stage | The command you typed |
+|---|---|
+| fmt + validate | `terraform fmt -check`, `terraform validate` (Stage 1) |
+| plan | `terraform plan -out=tfplan` (Stages 1 and 8) |
+| policy check | `conftest test` on the plan JSON (Stage 8) |
+| 🙋 approval | a person reads the plan |
+| apply | `terraform apply tfplan` (apply **that exact plan**) |
+| verify | `kubectl` and `helm` checks (Stage 7) |
+
+▶ **Run** (needs about 3 GB free; skip on a small lab). This installs Jenkins and a Git server and publishes the **finished reference repository** (read it in [`infra-repo/`](infra-repo/), and its story in [`docs/finished-repo-and-pipeline.md`](docs/finished-repo-and-pipeline.md)) with a Jenkins job:
+```bash
+cd ~/docker-k8s-zero-to-hero
+./cloud-native-ops/projects/infra-factory/scripts/up.sh --pipeline
+./cicd-observability/scripts/forward.sh start
+```
+Open Jenkins http://localhost:8081 (`admin` / `z2h-jenkins`) → **infra-terraform** → **Build with Parameters**. Try `ACTION=plan-only`, then `IMAGE_TAG=latest` (the policy refuses it), then `plan-and-apply` and press **Approve**. Read [`infra-repo/Jenkinsfile`](infra-repo/Jenkinsfile) and [`infra-repo/scripts/tf.sh`](infra-repo/scripts/tf.sh): the wrapper is about 80 lines that run **exactly the commands you typed**, so a person and a pipeline do identical steps.
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 9`
+💡 **You just learned:** a pipeline is your own commands plus an approval · apply the **saved** plan, so what was reviewed is what runs.
+
+---
+## Stage 10: Tear it down and prove it (10 min)
+🎬 **The situation.** Done with the franchise. Real teams must be able to remove an environment **cleanly**, and know it is gone.
+```bash
+cd ~/chai-infra
+terraform destroy          # read the list, type  yes
+kubectl get ns | grep chai          # nothing printed
+terraform state list                # nothing printed: Terraform remembers nothing
+```
+👀 **You should see:** `Destroy complete! Resources: N destroyed.` Everything Terraform built is gone; the hand-made `chai-legacy` went too, because you adopted it in Stage 6: **what you import, you also own.**
+
+✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 10`
+Last, remove the state store and everything else the project installed (safe to run twice):
+```bash
+cd ~/docker-k8s-zero-to-hero
+./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh -y
+```
+
+---
+## 🏅 What you can now do
+- [ ] Write Terraform from an empty folder: provider, resources, variables, outputs.
+- [ ] Explain `init`, `fmt`, `validate`, `plan`, `apply`, `destroy`, and what each one changes.
+- [ ] Read a plan and spot a **forces replacement** before it hurts.
+- [ ] Detect **drift** and repair it with `apply`.
+- [ ] Say where state lives, why it must be remote and locked, and move it with `-migrate-state`.
+- [ ] Refactor into a **module** with `moved` and never rebuild what exists.
+- [ ] Build **many environments** from one blueprint, sized by data.
+- [ ] **Import** what someone built by hand.
+- [ ] Deploy an app with the **Helm provider** and change it with a one-line plan.
+- [ ] Put a **policy** in front of `apply`.
+- [ ] Describe how a **pipeline** runs the same commands with an approval.
+
+*"I define environments as Terraform modules driven by a map, with remote locked state in the cluster. I refactor with `moved` and adopt existing resources with `import`. I deploy the app through the Helm provider, gate every plan with policy as code, and apply only a reviewed, saved plan from a pipeline."*
+
+➡️ **Next:** [Production Ready](../production-ready/README.md) takes environments like these and makes them survive a rush, a disaster and an audit.
 
 ## 🧯 When something is not right
 | You see | What it means |
 |---|---|
-| `terraform: command not found` | `./cloud-native-ops/projects/infra-factory/infra-repo/scripts/install-terraform.sh`, then the `export PATH` line it prints |
-| `namespaces "tfstate" not found` | you skipped `up.sh` |
-| `Error acquiring the state lock` | another apply is running (or one was killed). Look: `kubectl -n tfstate get lease`. If you are sure nothing runs: `kubectl -n tfstate delete lease lock-tfstate-default-iac-dev` |
-| `apply` says *no saved plan* | by design: run `plan` first. A saved plan is single-use, so what you reviewed is what runs |
-| pods stay `ImagePullBackOff` | the image is missing: `./cicd-observability/scripts/ensure-image.sh` |
-| `forbidden` when the **pipeline** runs | the runner lacks a permission the code now needs: add it to `platform/00-tfstate-and-runner.yaml` **in a reviewed change**, not by hand |
-| the Jenkins job is missing | `up.sh --pipeline` creates it; or re-run `scripts/new-infra-repo.sh ~/infra2` |
+| `terraform: command not found` | `./cloud-native-ops/projects/infra-factory/scripts/up.sh --basic`, then `export PATH="$HOME/.local/bin:$PATH"` |
+| `Error: Failed to query available provider packages` | the lab cannot reach the Terraform registry (`registry.terraform.io`): try another network or a local `kind` cluster ([guide](../../../cicd-observability/local-cluster/README.md)) |
+| `namespaces "tfstate" not found` | you skipped `up.sh --basic` |
+| `Error acquiring the state lock` | someone (or an interrupted run) holds it. In Stage 4 that is the lesson. Otherwise check `kubectl -n tfstate get lease`; only if you are **sure** nothing runs: `terraform force-unlock <ID from the error>` |
+| `Quotas don't match after creation` | a busy cluster was slow to fill in the quota: run `terraform apply` again |
+| Plan wants to **destroy** something you did not expect | **stop and read it.** A missing `moved` block, or a changed name, are the usual causes. Never apply a plan you do not understand |
+| Stage 7 `ImagePullBackOff` | the app image is missing: `./cicd-observability/scripts/ensure-image.sh` |
+| You want to start a stage over | copy its finished files: `cp -r cloud-native-ops/projects/infra-factory/solutions/stage-N/. ~/chai-infra/` |
 
 ## 🧹 Clean up
 ```bash
-./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh              # destroys every environment THROUGH Terraform, then removes the state store and the runner's permissions
-./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh --keep-platform   # only the environments
+./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh -y      # destroys what your Terraform built, then removes the state store
 ```
-It checks that the namespaces are really gone. (Your repo copy is the folder `~/infra`: delete it yourself with `rm -rf ~/infra` if you want; the Git server's copy goes with `./cicd-observability/scripts/k8s-down.sh`.)
+It destroys through **your own** `~/chai-infra` first (so the state agrees), sweeps anything left, and checks that the namespaces are really gone. Your `.tf` files stay in `~/chai-infra`: they are yours.
 
-## ✅ What you can now say in an interview
-*"I define environments as Terraform modules with per-environment variables and remote, locked state. Plans are saved, policy-checked with OPA/conftest, approved by a human and applied from a pipeline running under a least-privilege identity. I detect drift on a schedule."*
+## 📁 What is where
+```
+infra-factory/
+├── README.md              this journey
+├── solutions/stage-1 … 8  the finished files for each stage (the README's code blocks are generated from these, and CI runs them)
+├── scripts/               up.sh --basic (terraform + state store) · check.sh N · cleanup.sh
+├── infra-repo/            the FINISHED repository used by the pipeline (Stage 9) and by Production Ready
+├── platform/              what the cluster needs once (state store, the pipeline runner's permissions)
+├── docs/                  the story of the finished repo and its pipeline
+└── tests/                 journey-test.sh (CI runs every stage with real Terraform) · sync-readme.py
+```
