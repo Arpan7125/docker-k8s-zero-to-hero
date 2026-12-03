@@ -1,4 +1,4 @@
-# The ledger: the stall's book of orders. This is the one place with data worth losing, so it gets a backup.
+# The ledger: the match's book of predictions. This is the one place with data worth losing, so it gets a backup.
 #   ledger          Redis, saving its data to a disk (PVC) every 60 s if anything changed
 #   ledger-backup   a CronJob that copies the ledger to a SECOND disk every 5 minutes and keeps the last 5 copies
 # If the first disk is lost or the data is wiped, scripts/ledger.sh restore brings back the newest copy.
@@ -9,28 +9,28 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: chai-ledger
+  name: ipl-ledger
   labels:
     pod-security.kubernetes.io/enforce: restricted
     app.kubernetes.io/part-of: production-ready
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: { name: ledger-data, namespace: chai-ledger }
+metadata: { name: ledger-data, namespace: ipl-ledger }
 spec:
   accessModes: [ReadWriteOnce]
   resources: { requests: { storage: 200Mi } }
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: { name: ledger-backups, namespace: chai-ledger }
+metadata: { name: ledger-backups, namespace: ipl-ledger }
 spec:
   accessModes: [ReadWriteOnce]
   resources: { requests: { storage: 500Mi } }
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: { name: ledger, namespace: chai-ledger, labels: { app: ledger } }
+metadata: { name: ledger, namespace: ipl-ledger, labels: { app: ledger } }
 spec:
   replicas: 1
   strategy: { type: Recreate }                # one volume (ReadWriteOnce): stop the old Pod before starting the new one (Lab K10)
@@ -53,14 +53,14 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: { name: ledger, namespace: chai-ledger }
+metadata: { name: ledger, namespace: ipl-ledger }
 spec:
   selector: { app: ledger }
   ports: [{ name: redis, port: 6379, targetPort: redis }]
 ---
 apiVersion: batch/v1
 kind: CronJob
-metadata: { name: ledger-backup, namespace: chai-ledger }
+metadata: { name: ledger-backup, namespace: ipl-ledger }
 spec:
   schedule: "*/5 * * * *"                      # lab speed. A real shop: hourly, or every few minutes for money.
   concurrencyPolicy: Forbid                    # never two backups at once

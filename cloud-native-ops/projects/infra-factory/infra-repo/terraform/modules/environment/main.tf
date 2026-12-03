@@ -8,7 +8,7 @@ terraform {
 locals {
   labels = {
     "app.kubernetes.io/managed-by" = "terraform"
-    "app.kubernetes.io/part-of"    = "chai-stall"
+    "app.kubernetes.io/part-of"    = "match-day"
     "z2h/env"                      = var.env
     "z2h/owner"                    = var.owner
     "z2h/cost-center"              = var.cost_center
@@ -135,7 +135,7 @@ resource "kubernetes_role_binding_v1" "operator" {
   }
   subject {
     kind      = "Group"
-    name      = "chai-oncall-${var.env}"
+    name      = "ipl-oncall-${var.env}"
     api_group = "rbac.authorization.k8s.io"
   }
 }

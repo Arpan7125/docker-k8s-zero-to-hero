@@ -52,7 +52,7 @@ class CostReport(unittest.TestCase):
         self.assertEqual(r[2], 2)
 
     def test_usage_parsing(self):
-        u = cost.used("iac-prod  chai-1  10m  40Mi\niac-prod  chai-2  30m  60Mi\n")
+        u = cost.used("iac-prod  match-day-1  10m  40Mi\niac-prod  match-day-2  30m  60Mi\n")
         self.assertAlmostEqual(u["iac-prod"][0], 0.04)
         self.assertAlmostEqual(u["iac-prod"][1], 100 / 1024)
 
@@ -74,7 +74,7 @@ class CostReport(unittest.TestCase):
 
 class Dora(unittest.TestCase):
     def test_counts_failures_and_rollbacks(self):
-        h = [rev(1, 48), rev(2, 24, "failed", 'Upgrade "chai-stall" failed'), rev(3, 23, "superseded", "Rollback to 1"), rev(4, 1, "deployed")]
+        h = [rev(1, 48), rev(2, 24, "failed", 'Upgrade "match-day" failed'), rev(3, 23, "superseded", "Rollback to 1"), rev(4, 1, "deployed")]
         r = dora.analyse(h, 30, NOW)
         self.assertEqual(r["deployments"], 4)
         self.assertAlmostEqual(r["failure_rate"], 0.5)                 # the failed one and the rollback

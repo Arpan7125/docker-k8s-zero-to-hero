@@ -20,7 +20,7 @@ chk "the state store exists (namespace tfstate)" "run up.sh" kubectl get ns tfst
 chk "the pipeline's runner may create namespaces" "run up.sh" can create namespaces
 chk "...but may NOT touch nodes (least privilege)" "the ClusterRole terraform-runner is too wide" bash -c '! kubectl auth can-i delete nodes --as=system:serviceaccount:cicd:terraform-runner | grep -q yes'
 chk "...and may NOT read Secrets in kube-system" "the ClusterRole terraform-runner is too wide" bash -c '! kubectl auth can-i get secrets -n kube-system --as=system:serviceaccount:cicd:terraform-runner | grep -q yes'
-chk "the Chai Stall image is in the registry" "./cicd-observability/scripts/ensure-image.sh" bash -c "kubectl -n cicd exec deploy/registry -- wget -qO- http://localhost:5000/v2/chai-stall/tags/list | grep -q \"\$CHAI_IMAGE_TAG\""
+chk "the IPL Match Day image is in the registry" "./cloud-native-ops/scripts/ensure-match-image.sh" bash -c "kubectl -n cicd exec deploy/registry -- wget -qO- http://localhost:5000/v2/match-day/tags/list | grep -q \"\$MATCH_IMAGE_TAG\""
 
 [ "$PLATFORM_ONLY" = 1 ] && ENVS=""
 [ ${#WANT[@]} -eq 0 ] && for e in $ENVS; do kubectl get ns "$(ns_of $e)" >/dev/null 2>&1 && WANT+=("$e"); done
@@ -32,14 +32,14 @@ for e in "${WANT[@]:-}"; do
   chk "Pod Security 'restricted' is enforced" "kubectl get ns $n --show-labels" bash -c "[ \"\$(kubectl get ns $n -o jsonpath='{.metadata.labels.pod-security\\.kubernetes\\.io/enforce}')\" = restricted ]"
   chk "a fair-share quota and container defaults exist" "kubectl -n $n get resourcequota,limitrange" bash -c "kubectl -n $n get resourcequota environment-budget && kubectl -n $n get limitrange container-defaults"
   chk "default-deny network policy exists" "kubectl -n $n get networkpolicy" kubectl -n "$n" get networkpolicy default-deny-ingress
-  chk "the Helm release chai-stall is deployed" "HELM_DRIVER=configmap helm ls -n $n   (the release records are ConfigMaps)" bash -c "helm status chai-stall -n $n | grep -q 'STATUS: deployed'"
-  want=$(kubectl -n "$n" get deploy chai-stall -o jsonpath='{.spec.replicas}' 2>/dev/null)
-  chk "all $want Pod(s) are Ready" "kubectl -n $n describe pod | tail -20 ; image reachable? ./cicd-observability/scripts/ensure-image.sh" bash -c "[ -n '$want' ] && [ \"\$(kubectl -n $n get deploy chai-stall -o jsonpath='{.status.readyReplicas}')\" = '$want' ]"
+  chk "the Helm release match-day is deployed" "HELM_DRIVER=configmap helm ls -n $n   (the release records are ConfigMaps)" bash -c "helm status match-day -n $n | grep -q 'STATUS: deployed'"
+  want=$(kubectl -n "$n" get deploy match-day -o jsonpath='{.spec.replicas}' 2>/dev/null)
+  chk "all $want Pod(s) are Ready" "kubectl -n $n describe pod | tail -20 ; image reachable? ./cloud-native-ops/scripts/ensure-match-image.sh" bash -c "[ -n '$want' ] && [ \"\$(kubectl -n $n get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = '$want' ]"
   # Asked from INSIDE the Pod (kubectl exec), so a NetworkPolicy between the API server and the Pod cannot give a false alarm.
   # (Our default-deny policy blocks the API server's own proxy on some network plugins: that is the policy working, not the app failing.)
-  chk "the app answers /readyz" "kubectl -n $n logs deploy/chai-stall" bash -c "kubectl -n $n exec deploy/chai-stall -- python -c \"import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8080/readyz').read().decode())\" | grep -q ready"
+  chk "the app answers /readyz" "kubectl -n $n logs deploy/match-day" bash -c "kubectl -n $n exec deploy/match-day -- python -c \"import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8080/readyz').read().decode())\" | grep -q ready"
   if [ "$e" = prod ]; then
-    chk "production has an autoscaler and a PodDisruptionBudget" "kubectl -n $n get hpa,pdb" bash -c "kubectl -n $n get hpa chai-stall && kubectl -n $n get pdb chai-stall"
+    chk "production has an autoscaler and a PodDisruptionBudget" "kubectl -n $n get hpa,pdb" bash -c "kubectl -n $n get hpa match-day && kubectl -n $n get pdb match-day"
   fi
   if [ "$DRIFT" = 1 ]; then
     chk "no drift: the cluster matches the code" "someone changed it by hand: $REPO/scripts/tf.sh $e drift shows what; $REPO/scripts/tf.sh $e plan && apply puts it back" "$REPO/scripts/tf.sh" "$e" drift

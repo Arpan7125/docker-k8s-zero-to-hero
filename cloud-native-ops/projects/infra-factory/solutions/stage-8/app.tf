@@ -1,8 +1,8 @@
 # The application itself, released by Terraform into each environment's namespace.
-resource "helm_release" "chai_stall" {
+resource "helm_release" "match_day" {
   for_each = var.environments
 
-  name      = "chai-stall"
+  name      = "match-day"
   namespace = module.environment[each.key].namespace
   chart     = "${path.module}/chart"
   timeout   = 300

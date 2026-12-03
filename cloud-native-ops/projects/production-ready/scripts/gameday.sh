@@ -3,10 +3,10 @@
 #
 #   gameday.sh list
 #   gameday.sh policy     the API server refuses 4 unsafe changes                       (S: admission, S4 security)
-#   gameday.sh restore    wipe the ledger, restore the backup, count the orders         (the GitLab 2017 story)
+#   gameday.sh restore    wipe the ledger, restore the backup, count the predictions    (the GitLab 2017 story)
 #   gameday.sh skew       one Pod on an old version is detected                         (the Knight Capital 2012 story)
-#   gameday.sh rush       the Diwali rush: the autoscaler adds Pods, load is shared
-#   gameday.sh kill       kill a Pod in the middle of the rush: customers barely notice
+#   gameday.sh rush       the last-over rush: the autoscaler adds Pods, load is shared
+#   gameday.sh kill       kill a Pod in the middle of the rush: fans barely notice
 #   gameday.sh all        every drill, in that order
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -21,7 +21,7 @@ drill_policy() {
   expect_denied "an image with no version" kubectl -n "$PROD_NS" create deployment d1 --image=nginx
   expect_denied "an image tagged latest" kubectl -n "$PROD_NS" create deployment d2 --image=nginx:latest
   expect_denied "a container with no resource limits" kubectl -n "$PROD_NS" create deployment d3 --image=nginx:1.27
-  expect_denied "production scaled to zero (the one-typo outage)" kubectl -n "$PROD_NS" scale deploy chai-stall --replicas=0
+  expect_denied "production scaled to zero (the one-typo outage)" kubectl -n "$PROD_NS" scale deploy match-day --replicas=0
 }
 
 drill_restore() {
@@ -31,7 +31,7 @@ drill_restore() {
   [ "$("$HERE/scripts/ledger.sh" count)" = 0 ] && pass "the disaster happened: the ledger is empty" || miss "the ledger was not wiped"
   "$HERE/scripts/ledger.sh" restore >/dev/null || { miss "the restore failed"; return; }
   n=$("$HERE/scripts/ledger.sh" count)
-  [ "$n" = 1000 ] && pass "restored: the ledger holds $n orders again" || miss "after the restore the ledger holds '$n' orders, expected 1000"
+  [ "$n" = 1000 ] && pass "restored: the ledger holds $n predictions again" || miss "after the restore the ledger holds '$n' predictions, expected 1000"
 }
 
 drill_skew() {
@@ -40,12 +40,12 @@ drill_skew() {
   kubectl apply -f - >/dev/null <<YAML
 apiVersion: v1
 kind: Pod
-metadata: { name: rogue, namespace: $PROD_NS, labels: { app.kubernetes.io/name: chai-stall, app: rogue } }
+metadata: { name: rogue, namespace: $PROD_NS, labels: { app.kubernetes.io/name: match-day, app: rogue } }
 spec:
   securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
   containers:
     - name: old
-      image: localhost:30500/chai-stall:0.9.0-old
+      image: localhost:30500/match-day:0.9.0-old
       securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
       resources: { requests: { cpu: 5m, memory: 8Mi }, limits: { memory: 32Mi } }
 YAML
@@ -56,14 +56,14 @@ YAML
 }
 
 drill_rush() {
-  say "Drill: the Diwali rush"
+  say "Drill: the last-over rush"
   "$HERE/scripts/rush.sh" --seconds 90 --workers 4 || { miss "the rush did not run"; return; }
   # shellcheck disable=SC1091
   . /tmp/z2h-rush.last
-  [ "${RUSH_OK:-0}" -gt 0 ] && pass "$RUSH_OK orders were placed" || miss "no order succeeded"
+  [ "${RUSH_OK:-0}" -gt 0 ] && pass "$RUSH_OK predictions were made" || miss "no prediction succeeded"
   total=$(( ${RUSH_OK:-0} + ${RUSH_FAILED:-0} ))
-  [ "$total" -gt 0 ] && [ $(( ${RUSH_FAILED:-0} * 100 / total )) -le 1 ] && pass "at most 1% of orders failed ($RUSH_FAILED of $total)" || miss "more than 1% failed ($RUSH_FAILED of $total)"
-  r=$(kubectl -n "$PROD_NS" get hpa chai-stall -o jsonpath='{.status.currentReplicas}')
+  [ "$total" -gt 0 ] && [ $(( ${RUSH_FAILED:-0} * 100 / total )) -le 1 ] && pass "at most 1% of predictions failed ($RUSH_FAILED of $total)" || miss "more than 1% failed ($RUSH_FAILED of $total)"
+  r=$(kubectl -n "$PROD_NS" get hpa match-day -o jsonpath='{.status.currentReplicas}')
   [ "${r:-0}" -ge 2 ] && pass "the autoscaler is holding $r Pods (it adds more above 70% CPU and removes them again when the rush ends)" || miss "fewer than 2 Pods"
 }
 
@@ -72,15 +72,15 @@ drill_kill() {
   ( "$HERE/scripts/rush.sh" --seconds 60 --workers 3 >/tmp/z2h-rush-kill.out 2>&1 ) &
   bg=$!
   sleep 25
-  victim=$(kubectl -n "$PROD_NS" get pods -l app.kubernetes.io/name=chai-stall -o jsonpath='{.items[0].metadata.name}')
+  victim=$(kubectl -n "$PROD_NS" get pods -l app.kubernetes.io/name=match-day -o jsonpath='{.items[0].metadata.name}')
   kubectl -n "$PROD_NS" delete pod "$victim" --wait=false >/dev/null && printf '  💀 killed %s\n' "$victim"
   wait "$bg" || true
   # shellcheck disable=SC1091
   . /tmp/z2h-rush.last
   total=$(( ${RUSH_OK:-0} + ${RUSH_FAILED:-0} ))
-  if [ "$total" -gt 0 ] && [ $(( ${RUSH_FAILED:-0} * 100 / total )) -le 1 ]; then pass "$RUSH_FAILED of $total orders failed: the Service stopped sending to the dying Pod, the Deployment replaced it"
-  else miss "$RUSH_FAILED of $total orders failed (more than 1%)"; fi
-  kubectl -n "$PROD_NS" rollout status deploy/chai-stall --timeout=120s >/dev/null && pass "the Deployment is whole again" || miss "the Deployment did not recover"
+  if [ "$total" -gt 0 ] && [ $(( ${RUSH_FAILED:-0} * 100 / total )) -le 1 ]; then pass "$RUSH_FAILED of $total predictions failed: the Service stopped sending to the dying Pod, the Deployment replaced it"
+  else miss "$RUSH_FAILED of $total predictions failed (more than 1%)"; fi
+  kubectl -n "$PROD_NS" rollout status deploy/match-day --timeout=120s >/dev/null && pass "the Deployment is whole again" || miss "the Deployment did not recover"
 }
 
 case "${1:-list}" in

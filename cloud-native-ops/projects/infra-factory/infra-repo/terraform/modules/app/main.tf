@@ -1,13 +1,13 @@
 # The application: the SAME Helm chart the pipeline uses, released by Terraform. Terraform decides WHERE and HOW BIG;
-# the chart decides what a Chai Stall IS (probes, limits, securityContext).
+# the chart decides what Match Day IS (probes, limits, securityContext).
 terraform {
   required_providers {
     helm = { source = "hashicorp/helm" }
   }
 }
 
-resource "helm_release" "chai_stall" {
-  name      = "chai-stall"
+resource "helm_release" "match_day" {
+  name      = "match-day"
   namespace = var.namespace
   chart     = var.chart_path
   wait      = var.wait

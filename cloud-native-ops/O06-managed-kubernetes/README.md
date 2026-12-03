@@ -28,7 +28,7 @@ The same workflow as [Infra Factory](../projects/infra-factory/README.md): varia
 module "gke" {
   source     = "terraform-google-modules/kubernetes-engine/google"
   project_id = var.project_id
-  name       = "chai-${var.env}"
+  name       = "ipl-${var.env}"
   region     = var.region
   network    = module.vpc.network_name
   subnetwork = module.vpc.subnets_names[0]
@@ -41,7 +41,7 @@ module "gke" {
 # EKS (AWS) — the community module
 module "eks" {
   source          = "terraform-aws-modules/eks/aws"
-  cluster_name    = "chai-${var.env}"
+  cluster_name    = "ipl-${var.env}"
   cluster_version = "1.31"
   vpc_id          = module.vpc.vpc_id
   subnet_ids      = module.vpc.private_subnets

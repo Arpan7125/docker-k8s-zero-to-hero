@@ -23,7 +23,7 @@
 
 **The missing locks.** *restore drills on a schedule* · *a backup job that checks its own output* · *alerts when a backup fails* · *terminals that look different in production*.
 
-**Your drill:** `gameday.sh restore`. The ledger is wiped with one command; you bring it back from the backup and **count the orders**. Look at [`10-ledger.yaml`](../manifests/10-ledger.yaml): the backup Job refuses to call a file a backup unless it exists and starts with the Redis marker, and `ledger.sh restore` skips a damaged file and uses the previous good one. Write down your **RPO** (how much data may be lost: here, up to 5 minutes) and **RTO** (how long to recover: here, about a minute).
+**Your drill:** `gameday.sh restore`. The ledger is wiped with one command; you bring it back from the backup and **count the predictions**. Look at [`10-ledger.yaml`](../manifests/10-ledger.yaml): the backup Job refuses to call a file a backup unless it exists and starts with the Redis marker, and `ledger.sh restore` skips a damaged file and uses the previous good one. Write down your **RPO** (how much data may be lost: here, up to 5 minutes) and **RTO** (how long to recover: here, about a minute).
 
 ---
 
@@ -34,7 +34,7 @@
 
 **The missing locks.** *a limit on blast radius* ("never remove more than X% at once, never go below a minimum") · *practised full restarts*. Amazon added exactly these safeguards afterwards.
 
-**Your drill:** `gameday.sh policy`, especially the last line: scaling production to **zero** is refused by the API server itself ([`z2h-prod-never-scaled-to-zero`](../manifests/00-policies.yaml)). A guardrail that works at 2 a.m. beats a person who is careful. Then try `kubectl -n iac-prod scale deploy chai-stall --replicas=1` (allowed): the rule limits the *blast radius*, it does not stop work.
+**Your drill:** `gameday.sh policy`, especially the last line: scaling production to **zero** is refused by the API server itself ([`z2h-prod-never-scaled-to-zero`](../manifests/00-policies.yaml)). A guardrail that works at 2 a.m. beats a person who is careful. Then try `kubectl -n iac-prod scale deploy match-day --replicas=1` (allowed): the rule limits the *blast radius*, it does not stop work.
 
 ---
 

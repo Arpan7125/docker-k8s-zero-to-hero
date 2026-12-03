@@ -1,5 +1,5 @@
 locals {
-  namespace = "chai-${var.env}"
+  namespace = "ipl-${var.env}"
 
   labels = {
     "z2h/owner"       = var.owner

@@ -1,4 +1,4 @@
-# 🏁 Infra Factory: learn Terraform by building the chai franchise's environments yourself
+# 🏁 Infra Factory: learn Terraform by building the IPL Match Day environments yourself
 
 > ⏱ about 3 hours (each stage stands alone: stop and resume any time) · 🟡→🔴 · Needs: any cluster from the Kubernetes labs and `kubectl`. Stages 7 and 8 also need `helm` and Docker.
 > **You write the Terraform. You type the real `terraform` commands.** No wrapper script does it for you. By the end you will have built, changed, broken, repaired, refactored, adopted and destroyed real infrastructure, from files **you** wrote.
@@ -17,14 +17,14 @@
 | 9 | see a **pipeline** run the same commands with a human approval | "I know how infrastructure changes are reviewed and approved." |
 | 10 | `terraform destroy` and prove it is gone | "I can tear down cleanly and verify it." |
 
-## 🧠 The story, in one chai franchise
-You run one chai stall. It works. Now you want **three**: a practice stall (dev), a trial stall (staging), the real one (prod).
+## 🧠 The story, in one cricket league
+You run the servers for one **IPL Match Day** app. It works. Now you want **three** copies: a practice one (dev), a rehearsal one (staging), the real one (prod).
 
-- **ClickOps** = you walk to each site and tell the workers what to build. Each stall comes out a little different, and nobody remembers who told whom what.
+- **ClickOps** = you walk to each stadium and tell the groundsmen what to build. Each ground comes out a little different, and nobody remembers who told whom what.
 - **Infrastructure as Code** = you hand over **one written blueprint**, kept in Git. Same blueprint, three sizes. You can read who changed what, and when.
 - **`terraform plan`** = the architect shows you the **drawing before a single brick is laid**: *"I will add 4, change 1, destroy 0."* You approve the drawing, then it is built.
-- **State** = the architect's notebook of what is already built. Lose it and he builds a second stall next to the first.
-- **Drift** = a worker quietly makes the counter bigger "just this once". The blueprint no longer matches the stall.
+- **State** = the architect's notebook of what is already built. Lose it and he builds a second stadium next to the first.
+- **Drift** = a groundsman quietly widens the boundary rope "just this once". The blueprint no longer matches the ground.
 
 Your job here: **be that platform engineer.** Everything you build lives in your Kubernetes cluster, so it costs nothing and you can see every result with `kubectl`.
 
@@ -40,8 +40,8 @@ That script gives you only what you **cannot** write yourself, like the cloud ac
 
 Make your working folder and **keep one terminal in it for every `terraform` command**:
 ```bash
-mkdir -p ~/chai-infra
-cd ~/chai-infra
+mkdir -p ~/ipl-infra
+cd ~/ipl-infra
 terraform version
 ```
 > 🧭 **How to read this guide.** Each stage: **🎬 the situation → ✍️ write → ▶ run → 👀 what you should see → 🔍 understand → ✅ check.** Stuck? `./cloud-native-ops/projects/infra-factory/scripts/check.sh N` says what is missing, and the finished files for each stage are in [`solutions/stage-N/`](solutions/). Names, IDs and times in the outputs below will differ on your machine.
@@ -53,7 +53,7 @@ terraform version
 
 🧠 **The idea.** A Terraform file *describes* what you want. Terraform compares it with what exists and does only the difference.
 
-✍️ **Write** one file, `~/chai-infra/main.tf`. It has three parts: *which tools* (`terraform`/`required_providers`), *which cluster* (`provider`), and *what you want* (`resource`).
+✍️ **Write** one file, `~/ipl-infra/main.tf`. It has three parts: *which tools* (`terraform`/`required_providers`), *which cluster* (`provider`), and *what you want* (`resource`).
 
 📄 **`main.tf`**
 <!--file stage-1/main.tf-->
@@ -75,10 +75,10 @@ provider "kubernetes" {
 
 resource "kubernetes_namespace_v1" "env" {
   metadata {
-    name = "chai-dev"
+    name = "ipl-dev"
 
     labels = {
-      "z2h/owner"       = "chai-platform-team"
+      "z2h/owner"       = "ipl-platform-team"
       "z2h/cost-center" = "CC-1001"
       "z2h/env"         = "dev"
     }
@@ -101,22 +101,22 @@ terraform plan          # 4. THE DRAWING: what will Terraform do?
           + labels = {
               + "z2h/cost-center" = "CC-1001"
               + "z2h/env"         = "dev"
-              + "z2h/owner"       = "chai-platform-team"
+              + "z2h/owner"       = "ipl-platform-team"
             }
-          + name   = "chai-dev"
+          + name   = "ipl-dev"
   ...
 Plan: 1 to add, 0 to change, 0 to destroy.
 ```
-Nothing exists yet: confirm it with `kubectl get ns chai-dev` (it says *not found*). Now build exactly that drawing:
+Nothing exists yet: confirm it with `kubectl get ns ipl-dev` (it says *not found*). Now build exactly that drawing:
 ```bash
 terraform apply         # type  yes  when it asks
-kubectl get ns chai-dev --show-labels
+kubectl get ns ipl-dev --show-labels
 ```
 ```
 Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
 
 NAME       STATUS   AGE   LABELS
-chai-dev   Active   5s    kubernetes.io/metadata.name=chai-dev,z2h/cost-center=CC-1001,z2h/env=dev,z2h/owner=chai-platform-team
+ipl-dev   Active   5s    kubernetes.io/metadata.name=ipl-dev,z2h/cost-center=CC-1001,z2h/env=dev,z2h/owner=ipl-platform-team
 ```
 
 🔍 **Understand: run it again.** 🔮 *Predict first:* what will `terraform plan` say now?
@@ -145,7 +145,7 @@ terraform show             # what Terraform believes exists, with every attribut
 
 ---
 ## Stage 2: Variables, outputs, and a plan that warns you (15 min)
-🎬 **The situation.** Staging and prod will need the same file with different values. Hard-coding `chai-dev` will not do.
+🎬 **The situation.** Staging and prod will need the same file with different values. Hard-coding `ipl-dev` will not do.
 
 🧠 **The idea.** A **variable** is an input, a **local** is a named calculation, an **output** is a result you can read afterwards. Teams split a project into the usual files: `versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`.
 
@@ -181,7 +181,7 @@ variable "env" {
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
@@ -194,7 +194,7 @@ variable "cost_center" {
 <!--file stage-2/main.tf-->
 ```hcl
 locals {
-  namespace = "chai-${var.env}"
+  namespace = "ipl-${var.env}"
 }
 
 resource "kubernetes_namespace_v1" "env" {
@@ -227,12 +227,12 @@ terraform plan
 👀 **You should see:** the namespace is **not** touched (same name, same labels). The only difference is the new output:
 ```
 Changes to Outputs:
-  + namespace = "chai-dev"
+  + namespace = "ipl-dev"
 ```
 Outputs are stored when you apply, so apply it:
 ```bash
 terraform apply
-terraform output namespace      # "chai-dev"
+terraform output namespace      # "ipl-dev"
 ```
 🔍 **Understand: the plan that warns you.** Pretend someone asks for a different environment. **Only plan; do NOT apply this:**
 ```bash
@@ -243,13 +243,13 @@ terraform plan -var env=staging
   # kubernetes_namespace_v1.env must be replaced
 -/+ resource "kubernetes_namespace_v1" "env" {
       ~ metadata {
-          ~ name = "chai-dev" -> "chai-staging" # forces replacement
+          ~ name = "ipl-dev" -> "ipl-staging" # forces replacement
   ...
 Plan: 1 to add, 0 to change, 1 to destroy.
 ```
 <details><summary>Why destroy and create?</summary>
 
-A namespace's **name is its identity**; Kubernetes cannot rename it. So Terraform says it must **destroy `chai-dev` and create a new one**. In a real company that could delete a database. **This is why you always read the plan.** The words to look for: `forces replacement`, `must be replaced`, `destroy`.
+A namespace's **name is its identity**; Kubernetes cannot rename it. So Terraform says it must **destroy `ipl-dev` and create a new one**. In a real company that could delete a database. **This is why you always read the plan.** The words to look for: `forces replacement`, `must be replaced`, `destroy`.
 </details>
 
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 2`
@@ -275,7 +275,7 @@ variable "env" {
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
@@ -294,7 +294,7 @@ variable "pod_limit" {
 <!--file stage-3/main.tf-->
 ```hcl
 locals {
-  namespace = "chai-${var.env}"
+  namespace = "ipl-${var.env}"
 
   labels = {
     "z2h/owner"       = var.owner
@@ -374,7 +374,7 @@ terraform plan
 👀 **You should see:** `Plan: 3 to add, 0 to change, 0 to destroy.` The namespace already exists, so only the **three new things** are added: a ResourceQuota, a LimitRange and a NetworkPolicy.
 ```bash
 terraform apply
-kubectl -n chai-dev get resourcequota,limitrange,networkpolicy
+kubectl -n ipl-dev get resourcequota,limitrange,networkpolicy
 terraform state list
 terraform state show kubernetes_resource_quota_v1.budget
 ```
@@ -390,8 +390,8 @@ networkpolicy.networking.k8s.io/default-deny-ingress   <none>   10s
 ```
 🔍 **Understand: the hand-edit (drift).** A tired colleague "just fixes it quickly" with `kubectl`, bypassing your code:
 ```bash
-kubectl -n chai-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'
-kubectl -n chai-dev get resourcequota environment-budget       # pods: 0/60  ← the stall is now bigger than the blueprint
+kubectl -n ipl-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'
+kubectl -n ipl-dev get resourcequota environment-budget       # pods: 0/60  ← the ground is now bigger than the blueprint
 terraform plan
 ```
 👀 **You should see:** Terraform **notices** and shows the difference:
@@ -407,14 +407,14 @@ Plan: 0 to add, 1 to change, 0 to destroy.
 **This is drift:** the real world no longer matches the code. The code wins:
 ```bash
 terraform apply
-kubectl -n chai-dev get resourcequota environment-budget       # pods: 0/6  ← put back
+kubectl -n ipl-dev get resourcequota environment-budget       # pods: 0/6  ← put back
 ```
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 3`
 💡 **You just learned:** references create order · `state list` / `state show` · **drift** appears in `plan` and `apply` repairs it · why teams stop people editing production by hand.
 
 ---
 ## Stage 4: State in the cluster, and the lock (20 min)
-🎬 **The situation.** Your notebook (`terraform.tfstate`) is a file on your laptop. Laptop lost? The architect forgets everything and builds a second stall. Two people apply at once? They corrupt it. It must be **shared, safe and locked**.
+🎬 **The situation.** Your notebook (`terraform.tfstate`) is a file on your laptop. Laptop lost? The architect forgets everything and builds a second stadium. Two people apply at once? They corrupt it. It must be **shared, safe and locked**.
 
 🧠 **The idea.** Terraform can keep its state in a **backend**. Here the backend is a Kubernetes **Secret** in the `tfstate` namespace (made by `up.sh --basic`), and a **Lease** acts as the lock. (A company would use a cloud storage bucket: the idea is the same.)
 
@@ -435,7 +435,7 @@ terraform {
 
   # Terraform's memory now lives in a Secret INSIDE the cluster (namespace tfstate), with a Lease as the lock.
   backend "kubernetes" {
-    secret_suffix = "chai"
+    secret_suffix = "ipl"
     namespace     = "tfstate"
     config_path   = "~/.kube/config"
   }
@@ -452,9 +452,9 @@ kubectl -n tfstate get secret
 rm -f terraform.tfstate terraform.tfstate.backup     # the local copy is no longer the truth
 terraform plan
 ```
-👀 **You should see:** `Successfully configured the backend "kubernetes"!`, then a Secret called `tfstate-default-chai`, and finally `No changes.` The memory moved and nothing was lost.
+👀 **You should see:** `Successfully configured the backend "kubernetes"!`, then a Secret called `tfstate-default-ipl`, and finally `No changes.` The memory moved and nothing was lost.
 
-🔍 **Understand: the lock.** You need two terminals, both in `~/chai-infra`.
+🔍 **Understand: the lock.** You need two terminals, both in `~/ipl-infra`.
 1. **Terminal 1:** `terraform apply -var pod_limit=8`. When it asks *Do you want to perform these actions?* **do not answer.** It is holding the lock while it waits.
 2. **Terminal 2:** `terraform plan`
 👀 **You should see** in Terminal 2:
@@ -509,7 +509,7 @@ variable "pod_limit" {
 <!--file stage-5/modules/environment/main.tf-->
 ```hcl
 locals {
-  namespace = "chai-${var.env}"
+  namespace = "ipl-${var.env}"
 
   labels = {
     "z2h/owner"       = var.owner
@@ -611,7 +611,7 @@ module "environment" {
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
@@ -700,7 +700,7 @@ kubectl get ns -l z2h/owner
 kubectl get resourcequota -A
 terraform output namespaces
 ```
-👀 **You should see:** three namespaces (`chai-dev`, `chai-staging`, `chai-prod`) and quotas of **6, 10 and 20** Pods: **same blueprint, different size, by data not by code.**
+👀 **You should see:** three namespaces (`ipl-dev`, `ipl-staging`, `ipl-prod`) and quotas of **6, 10 and 20** Pods: **same blueprint, different size, by data not by code.**
 > 🧩 *Other ways teams do this:* a separate folder or state per environment, or Terraform *workspaces*. We used one map and one state because it is the simplest to see end to end. Bigger companies often prefer separate states so a mistake in staging can never touch prod.
 
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 5`
@@ -708,15 +708,15 @@ terraform output namespaces
 
 ---
 ## Stage 6: Adopt what already exists with `import` (15 min)
-🎬 **The situation.** A colleague, months ago, created a namespace `chai-legacy` by hand with `kubectl`. It is real, it is in use, and **Terraform has never heard of it.** You must bring it under code **without deleting it**.
+🎬 **The situation.** A colleague, months ago, created a namespace `ipl-legacy` by hand with `kubectl`. It is real, it is in use, and **Terraform has never heard of it.** You must bring it under code **without deleting it**.
 ```bash
-kubectl create namespace chai-legacy      # (playing the colleague)
+kubectl create namespace ipl-legacy      # (playing the colleague)
 ```
 ✍️ **First, the naive way.** Describe it as a resource and apply. Create `legacy.tf` with **only** this:
 ```hcl
 resource "kubernetes_namespace_v1" "legacy" {
   metadata {
-    name = "chai-legacy"
+    name = "ipl-legacy"
   }
 }
 ```
@@ -724,7 +724,7 @@ resource "kubernetes_namespace_v1" "legacy" {
 terraform plan          # "1 to add": Terraform thinks it must CREATE it
 terraform apply         # type yes ...
 ```
-👀 **You should see** the failure: `Error: namespaces "chai-legacy" already exists`. Terraform does not know it is the same object.
+👀 **You should see** the failure: `Error: namespaces "ipl-legacy" already exists`. Terraform does not know it is the same object.
 
 ✍️ **The right way.** Replace `legacy.tf` with this: an **`import` block** says "this already exists, take it over", and the resource now also carries the owner labels it never had:
 
@@ -734,12 +734,12 @@ terraform apply         # type yes ...
 # A colleague created this namespace by hand with kubectl. "import" tells Terraform: this already exists, take it over.
 import {
   to = kubernetes_namespace_v1.legacy
-  id = "chai-legacy"
+  id = "ipl-legacy"
 }
 
 resource "kubernetes_namespace_v1" "legacy" {
   metadata {
-    name = "chai-legacy"
+    name = "ipl-legacy"
 
     labels = {
       "z2h/owner"       = var.owner
@@ -752,7 +752,7 @@ resource "kubernetes_namespace_v1" "legacy" {
 ```bash
 terraform plan
 terraform apply
-kubectl get ns chai-legacy --show-labels
+kubectl get ns ipl-legacy --show-labels
 ```
 👀 **You should see** in the plan: `1 to import` and a small `update in-place` (adding the labels). After apply: `1 imported`. The namespace was **never deleted**; it is now managed, and labelled with owner and cost centre.
 > Older Terraform (before 1.5) did this with the command `terraform import ADDRESS ID`. The `import` block is the modern, reviewable version.
@@ -766,12 +766,12 @@ kubectl get ns chai-legacy --show-labels
 
 🧠 **The idea.** Terraform has a Helm provider: a `helm_release` resource installs a chart. So **one tool describes both the platform and what runs on it.**
 
-**Get ready (3 minutes, once):** the app image must exist in the in-cluster registry. This also installs a small registry and builds the Chai Stall image *inside* your cluster:
+**Get ready (3 minutes, once):** the app image must exist in the in-cluster registry. This also installs a small registry and builds the IPL Match Day image *inside* your cluster:
 ```bash
 cd ~/docker-k8s-zero-to-hero      # (your course folder: run this from where you cloned it)
 ./cloud-native-ops/projects/infra-factory/scripts/up.sh
-cp -r cicd-observability/k8s/chart/chai-stall ~/chai-infra/chart        # the Helm chart, into YOUR folder
-cd ~/chai-infra
+cp -r cloud-native-ops/chart/match-day ~/ipl-infra/chart        # the Helm chart, into YOUR folder
+cd ~/ipl-infra
 ```
 ✍️ **Write**: replace `versions.tf` and `variables.tf` (the map gains `replicas`, and there are two image variables), replace `terraform.tfvars`, and add `app.tf`:
 
@@ -793,7 +793,7 @@ terraform {
   }
 
   backend "kubernetes" {
-    secret_suffix = "chai"
+    secret_suffix = "ipl"
     namespace     = "tfstate"
     config_path   = "~/.kube/config"
   }
@@ -815,7 +815,7 @@ provider "helm" {
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
@@ -838,13 +838,13 @@ variable "environments" {
 variable "image_repository" {
   description = "Where the app image lives (the registry inside your cluster)."
   type        = string
-  default     = "localhost:30500/chai-stall"
+  default     = "localhost:30500/match-day"
 }
 
 variable "image_tag" {
   description = "Which version of the app to run. Never use latest."
   type        = string
-  default     = "1.5.0"
+  default     = "1.0.0"
 }
 ```
 📄 **`terraform.tfvars`** (replace)
@@ -860,10 +860,10 @@ environments = {
 <!--file stage-7/app.tf-->
 ```hcl
 # The application itself, released by Terraform into each environment's namespace.
-resource "helm_release" "chai_stall" {
+resource "helm_release" "match_day" {
   for_each = var.environments
 
-  name      = "chai-stall"
+  name      = "match-day"
   namespace = module.environment[each.key].namespace
   chart     = "${path.module}/chart"
   timeout   = 300
@@ -893,30 +893,30 @@ terraform apply         # about 1 to 2 minutes: it waits until the Pods are Read
 ```
 👀 **You should see** (names differ):
 ```bash
-kubectl get pods -A -l app.kubernetes.io/name=chai-stall
+kubectl get pods -A -l app.kubernetes.io/name=match-day
 helm list -A
 ```
 ```
 NAMESPACE      NAME                          READY   STATUS
-chai-dev       chai-stall-...-xxxxx          1/1     Running
-chai-staging   chai-stall-...-xxxxx          1/1     Running      (2 Pods)
-chai-prod      chai-stall-...-xxxxx          1/1     Running      (3 Pods)
+ipl-dev       match-day-...-xxxxx          1/1     Running
+ipl-staging   match-day-...-xxxxx          1/1     Running      (2 Pods)
+ipl-prod      match-day-...-xxxxx          1/1     Running      (3 Pods)
 ```
-**Open it:** `kubectl -n chai-dev port-forward svc/chai-stall 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see ☕ **Chai Stall**, its version, and the Pod that served you.
+**Open it:** `kubectl -n ipl-dev port-forward svc/match-day 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see ☕ **IPL Match Day**, its version, and the Pod that served you.
 
 🔍 **Understand: change the app by changing a number.**
 1. In `terraform.tfvars` change dev's `replicas = 1` to `replicas = 2`, then:
 ```bash
 terraform plan          # ~ set { ~ value = "1" -> "2" }   : only the replica count changes
 terraform apply
-kubectl -n chai-dev get pods          # a second Pod appears
+kubectl -n ipl-dev get pods          # a second Pod appears
 ```
 2. **A new version** rolls out as a rolling update. First build the new image, then apply with the new tag **for one run only**:
 ```bash
-cd ~/docker-k8s-zero-to-hero && ./cicd-observability/scripts/ensure-image.sh 1.5.1 && cd ~/chai-infra
-terraform apply -var image_tag=1.5.1          # the plan says 3 to change: one release per environment
-helm history chai-stall -n chai-dev          # two revisions: Terraform and Helm agree
-terraform apply                              # no -var: back to 1.5.0 (rolling update again)
+cd ~/docker-k8s-zero-to-hero && ./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1 && cd ~/ipl-infra
+terraform apply -var image_tag=1.0.1          # the plan says 3 to change: one release per environment
+helm history match-day -n ipl-dev          # two revisions: Terraform and Helm agree
+terraform apply                              # no -var: back to 1.0.0 (rolling update again)
 ```
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 7`
 💡 **You just learned:** one tool for platform **and** application · per-environment sizing by data · a version change is a one-line plan · Terraform's view and Helm's view of a release agree.
@@ -1038,12 +1038,12 @@ Open Jenkins http://localhost:8081 (`admin` / `z2h-jenkins`) → **infra-terrafo
 ## Stage 10: Tear it down and prove it (10 min)
 🎬 **The situation.** Done with the franchise. Real teams must be able to remove an environment **cleanly**, and know it is gone.
 ```bash
-cd ~/chai-infra
+cd ~/ipl-infra
 terraform destroy          # read the list, type  yes
-kubectl get ns | grep chai          # nothing printed
+kubectl get ns | grep ipl-           # nothing printed
 terraform state list                # nothing printed: Terraform remembers nothing
 ```
-👀 **You should see:** `Destroy complete! Resources: N destroyed.` Everything Terraform built is gone; the hand-made `chai-legacy` went too, because you adopted it in Stage 6: **what you import, you also own.**
+👀 **You should see:** `Destroy complete! Resources: N destroyed.` Everything Terraform built is gone; the hand-made `ipl-legacy` went too, because you adopted it in Stage 6: **what you import, you also own.**
 
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 10`
 Last, remove the state store and everything else the project installed (safe to run twice):
@@ -1079,14 +1079,14 @@ cd ~/docker-k8s-zero-to-hero
 | `Error acquiring the state lock` | someone (or an interrupted run) holds it. In Stage 4 that is the lesson. Otherwise check `kubectl -n tfstate get lease`; only if you are **sure** nothing runs: `terraform force-unlock <ID from the error>` |
 | `Quotas don't match after creation` | a busy cluster was slow to fill in the quota: run `terraform apply` again |
 | Plan wants to **destroy** something you did not expect | **stop and read it.** A missing `moved` block, or a changed name, are the usual causes. Never apply a plan you do not understand |
-| Stage 7 `ImagePullBackOff` | the app image is missing: `./cicd-observability/scripts/ensure-image.sh` |
-| You want to start a stage over | copy its finished files: `cp -r cloud-native-ops/projects/infra-factory/solutions/stage-N/. ~/chai-infra/` |
+| Stage 7 `ImagePullBackOff` | the app image is missing: `./cloud-native-ops/scripts/ensure-match-image.sh` |
+| You want to start a stage over | copy its finished files: `cp -r cloud-native-ops/projects/infra-factory/solutions/stage-N/. ~/ipl-infra/` |
 
 ## 🧹 Clean up
 ```bash
 ./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh -y      # destroys what your Terraform built, then removes the state store
 ```
-It destroys through **your own** `~/chai-infra` first (so the state agrees), sweeps anything left, and checks that the namespaces are really gone. Your `.tf` files stay in `~/chai-infra`: they are yours.
+It destroys through **your own** `~/ipl-infra` first (so the state agrees), sweeps anything left, and checks that the namespaces are really gone. Your `.tf` files stay in `~/ipl-infra`: they are yours.
 
 ## 📁 What is where
 ```

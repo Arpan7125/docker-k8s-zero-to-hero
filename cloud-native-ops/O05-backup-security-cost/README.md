@@ -4,14 +4,14 @@
 > **Topics:** backup and recovery automation · operational security and policy enforcement · cost optimisation through automation · DevOps metrics (DORA) · real-world failure analysis.
 
 ## 1. Backups: two numbers and one test
-| Term | Question | Chai stall | In our project |
+| Term | Question | IPL app | In our project |
 |---|---|---|---|
-| **RPO** (recovery point objective) | how much data may we lose? | "the last 5 minutes of orders" | the backup schedule (5 min) |
-| **RTO** (recovery time objective) | how long may we be down? | "back before lunch rush" | the restore takes ~1 minute |
+| **RPO** (recovery point objective) | how much data may we lose? | "the last 5 minutes of predictions" | the backup schedule (5 min) |
+| **RTO** (recovery time objective) | how long may we be down? | "back before the next over" | the restore takes ~1 minute |
 Three rules, each from a real disaster ([case file 2](../projects/production-ready/docs/case-files.md)):
 1. **A backup you never restored is a hope.** Practise the restore on a schedule.
 2. **The backup checks itself.** Ours refuses to call a file a backup unless it exists and starts with the Redis marker.
-3. **A failed backup must shout.** (Add an alert on the CronJob's failures: *"kube_job_status_failed{namespace="chai-ledger"} > 0"*.)
+3. **A failed backup must shout.** (Add an alert on the CronJob's failures: *"kube_job_status_failed{namespace="ipl-ledger"} > 0"*.)
 Do it:
 ```bash
 S=cloud-native-ops/projects/production-ready/scripts

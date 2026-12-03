@@ -28,8 +28,8 @@ else
   kubectl -n cicd get deploy registry >/dev/null 2>&1 && ok "registry already there" || "$COURSE_ROOT/cicd-observability/scripts/k8s-up.sh" --lite
 fi
 
-say "3/5 The Chai Stall image (built inside the cluster the first time)"
-"$COURSE_ROOT/cicd-observability/scripts/ensure-image.sh"
+say "3/5 The IPL Match Day image (built inside the cluster the first time)"
+"$COURSE_ROOT/cloud-native-ops/scripts/ensure-match-image.sh"
 
 fi   # (end of the full platform: --basic skips it)
 

@@ -10,25 +10,25 @@ variable "env" {
 variable "owner" {
   description = "Who answers when it breaks (a team, not a person). Required: the policy refuses a namespace without one."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
   description = "Who pays for it. Required for the same reason."
   type        = string
-  default     = "cc-1042-chai"
+  default     = "cc-1042-ipl"
 }
 
 variable "image_tag" {
-  description = "The Chai Stall image version to run, as built by the image pipeline. Never 'latest'."
+  description = "The IPL Match Day image version to run, as built by the image pipeline. Never 'latest'."
   type        = string
-  default     = "1.5.0"
+  default     = "1.0.0"
 }
 
 variable "image_repository" {
   description = "Where the nodes pull the image from (the in-cluster registry's NodePort)."
   type        = string
-  default     = "localhost:30500/chai-stall"
+  default     = "localhost:30500/match-day"
 }
 
 variable "replicas" {
@@ -62,7 +62,7 @@ variable "quota" {
 variable "chart_path" {
   description = "Folder of the Helm chart. scripts/tf.sh fills this in."
   type        = string
-  default     = "./chart/chai-stall"
+  default     = "./chart/match-day"
 }
 
 variable "wait_for_pods" {

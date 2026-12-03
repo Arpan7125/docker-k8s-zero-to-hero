@@ -1,5 +1,5 @@
 locals {
-  namespace = "chai-${var.env}"
+  namespace = "ipl-${var.env}"
 }
 
 resource "kubernetes_namespace_v1" "env" {

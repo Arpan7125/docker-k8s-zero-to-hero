@@ -6,7 +6,7 @@
     Change failure rate    what share of our deployments failed or had to be rolled back?
     Time to restore        when a deployment fails, how long until a good one is running?
 
-    ./scripts/dora.py --ns iac-prod [--release chai-stall] [--days 30] [--git ~/infra]
+    ./scripts/dora.py --ns iac-prod [--release match-day] [--days 30] [--git ~/infra]
     ./scripts/dora.py --history history.json           (used by the tests)
 
 Every deployment is one Helm revision. Nothing here needs a new tool or a new database: the evidence is already in the cluster.
@@ -89,7 +89,7 @@ def git_commits(path, days):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ns", default="iac-prod"), ap.add_argument("--release", default="chai-stall")
+    ap.add_argument("--ns", default="iac-prod"), ap.add_argument("--release", default="match-day")
     ap.add_argument("--days", type=int, default=30), ap.add_argument("--git"), ap.add_argument("--history")
     a = ap.parse_args()
     if a.history:

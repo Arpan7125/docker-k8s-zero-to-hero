@@ -21,14 +21,14 @@ for p in z2h-image-needs-a-version z2h-containers-need-resources z2h-workloads-n
   kubectl delete validatingadmissionpolicy "$p" --ignore-not-found >/dev/null 2>&1 || true
 done
 say "The ledger and the night shift's namespace"
-kubectl delete ns chai-ledger chai-ops --ignore-not-found --wait=false >/dev/null 2>&1 || true
+kubectl delete ns ipl-ledger ipl-ops --ignore-not-found --wait=false >/dev/null 2>&1 || true
 if [ "$KEEP" = 0 ]; then
   say "The environments (through Terraform) and the state store"
   "$INFRA/scripts/cleanup.sh" -y || true
 fi
 say "Waiting for the namespaces to finish disappearing (up to 2 minutes)"
 for _ in $(seq 1 24); do
-  left=$(kubectl get ns chai-ledger chai-ops $([ "$KEEP" = 0 ] && echo "iac-dev iac-staging iac-prod tfstate") -o name 2>/dev/null | tr '\n' ' ')
+  left=$(kubectl get ns ipl-ledger ipl-ops $([ "$KEEP" = 0 ] && echo "iac-dev iac-staging iac-prod tfstate") -o name 2>/dev/null | tr '\n' ' ')
   [ -z "$left" ] && break; sleep 5
 done
 [ -z "${left:-}" ] && ok "Clean: production-ready is gone." || warn "still terminating: $left (it finishes by itself; check: kubectl get ns)"

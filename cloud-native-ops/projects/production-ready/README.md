@@ -1,4 +1,4 @@
-# 🏁 Production Ready: run the Chai Stall like a real business
+# 🏁 Production Ready: run the IPL Match Day like a real business
 
 > ⏱ about 2.5 hours (the ⭐ steps are a 60-minute live path) · 🔴 Advanced · Needs: any cluster from the Kubernetes labs (Kubernetes **1.30 or newer**), `kubectl`, `helm`, `python3`, `curl`, 3 GB free memory
 > **The goal:** take an app that *works* and make it **scale, survive, stay safe, stay backed up, stay affordable, and be measurable.** This is the project that joins everything: Terraform builds it, the pipeline ships it, Prometheus watches it, Kubernetes runs it.
@@ -14,25 +14,25 @@
 > 6. 📝 **This is a demo, not production.** On a small lab (under about 2.6 GB free) the scripts print a *DEMO MODE* / *SMALL LAB* notice and switch to **smaller demo sizes** by themselves (for example Jenkins with a 512 MB Java heap, Prometheus keeping 2 hours of data); force the normal sizes with `SMALL_LAB=0`. A real cluster would give each of these tools more room (for example Jenkins about 2 GB, Prometheus several GB) and would run them on separate nodes. If a Pod stays Pending or keeps restarting, memory is the reason: free some or use a bigger cluster.
 > 7. 💻 **Best way to learn: your own computer.** [Run every project on a local kind cluster](../../../cicd-observability/local-cluster/README.md) that stays up until you stop it (`local-cluster.sh check` tells you if your machine is ready).
 
-## 🧠 The idea, in one Diwali
-Your chai stall works fine on a normal day. Then Diwali comes: **20× the customers**, a cousin accidentally throws away the order book, someone sets the price of chai to ₹1, and the accountant asks why you pay for the stall at 3 a.m. when nobody is there.
+## 🧠 The idea, in one IPL final
+Your **IPL Match Day** app is fine on a normal Tuesday. Then the final arrives: **20× the fans** open it in the last over, an intern accidentally wipes the predictions ledger, someone ships an image called `latest` on a Friday night, and the accountant asks why you pay for the dev servers at 3 a.m. when nobody is there.
 
-| The Diwali problem | The production answer | You will run |
+| The final-night problem | The production answer | You will run |
 |---|---|---|
-| 20× customers | **autoscaling** + **load balancing**: more counters open by themselves, customers are spread evenly | `rush.sh` |
-| a counter collapses mid-rush | **self-healing** + a **PodDisruptionBudget**: a replacement opens, the others keep serving | `gameday.sh kill` |
-| the order book is thrown away | **backup and restore**, tested: a copy every 5 minutes, and you have *practised* getting it back | `gameday.sh restore` |
-| "chai at ₹1" / a tired typo | **policy enforcement**: the rule-keeper (the API server) refuses unsafe changes, whoever you are | `gameday.sh policy` |
-| paying for an empty stall at night | **cost automation**: dev and staging close at 10 pm and open at 7 am; every rupee has a name on it | `night-shift.sh`, `cost-report.py` |
+| 20× fans | **autoscaling** + **load balancing**: more Pods start by themselves, fans are spread evenly | `rush.sh` |
+| a Pod collapses mid-rush | **self-healing** + a **PodDisruptionBudget**: a replacement starts, the others keep serving | `gameday.sh kill` |
+| the predictions ledger is wiped | **backup and restore**, tested: a copy every 5 minutes, and you have *practised* getting it back | `gameday.sh restore` |
+| "image: latest" / a tired typo | **policy enforcement**: the rule-keeper (the API server) refuses unsafe changes, whoever you are | `gameday.sh policy` |
+| paying for empty dev servers at night | **cost automation**: dev and staging close at 10 pm and open at 7 am; every rupee has a name on it | `night-shift.sh`, `cost-report.py` |
 | "are we getting better at this?" | **DORA metrics**: how often we ship, how fast, how often it breaks, how fast we recover | `dora.py` |
 | "how do big companies fail?" | **case files**: four real incidents, and the lock each one lacked | [`docs/case-files.md`](docs/case-files.md) |
 
 ```
-        Terraform ──builds──▶ iac-dev, iac-prod  (quota · network rules · RBAC · the Chai Stall · autoscaler · PDB)
+        Terraform ──builds──▶ iac-dev, iac-prod  (quota · network rules · RBAC · the IPL Match Day · autoscaler · PDB)
             │                      ▲  ▲
    pipeline │ (Infra Factory)      │  └── API server policies: no 'latest', limits required, owner labels required, prod never scaled to 0
             ▼                      │
-   customers ──▶ Service ──▶ Pod · Pod · Pod  ◀── HPA adds/removes Pods by CPU          Prometheus + Grafana  (See Everything)
+   fans ──▶ Service ──▶ Pod · Pod · Pod  ◀── HPA adds/removes Pods by CPU          Prometheus + Grafana  (See Everything)
                                                                                           watch it all, email you
    ledger (Redis + disk) ──every 5 min──▶ backup disk ──restore──▶ ledger               night shift: dev off 22:00, on 07:00
 ```
@@ -56,23 +56,25 @@ It runs the Infra Factory basics, installs `metrics-server`, builds **dev** and 
 
 Everything below also works piece by piece. **Every drill prints ✔ or ✖**, so you never have to guess whether it worked.
 
-## 📈 Step 1: the Diwali rush ⭐ (10 minutes)
+> 📝 **Honest note on monitoring.** Match Day exposes `/metrics` (including `predictions_total`) and Prometheus scrapes it if See Everything is installed. But See Everything's ready-made dashboards and alerts are written for the *chai stall* app, so they will not show Match Day panels. Use `kubectl` and the drill output here.
+
+## 📈 Step 1: the final-over rush ⭐ (10 minutes)
 Open a second terminal and watch: `kubectl -n iac-prod get hpa,pods -w`. In the first:
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/rush.sh --seconds 90 --workers 4
 ```
-Four customers order as fast as they can for 90 seconds. Read the output:
+Four fans make predictions as fast as they can for 90 seconds. Read the output:
 - **the autoscaler line** (every 15 s): CPU climbs above the 70% target, *"2 Pods now, 4 wanted"*. The HPA is a thermostat for Pods (Lab K13).
 - **who served them**: a list of Pod names with counts. Close numbers = the Service **spreads the load** (Lab K05). This is load balancing, made visible.
-- **failed: 0**: no customer saw an error.
+- **failed: 0**: no fan saw an error.
 
 *Why does prod scale so easily?* The chart asks for `25m` of CPU per Pod, so 70% is only `17m`: the lab scales quickly on purpose. Open [`envs/prod.tfvars`](../infra-factory/infra-repo/terraform/envs/prod.tfvars): *min 2, max 5*. Who decided prod may never go beyond 10? The policy file from the Infra Factory.
 
-## 💀 Step 2: a counter dies in the middle of the rush ⭐ (5 minutes)
+## 💀 Step 2: a Pod dies in the middle of the rush ⭐ (5 minutes)
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/gameday.sh kill
 ```
-It starts a rush, **kills a Pod** at second 25, and checks that at most 1% of orders failed and that the Deployment is whole again. Why is it nearly clean? (1) there are **2+ Pods**, (2) the **Service** stops sending to a Pod that is going away, (3) the **ReplicaSet** starts a replacement, (4) the **PodDisruptionBudget** stops a voluntary drain from taking the last ones. Four ideas you met in Labs K04, K05, K17, now working together.
+It starts a rush, **kills a Pod** at second 25, and checks that at most 1% of predictions failed and that the Deployment is whole again. Why is it nearly clean? (1) there are **2+ Pods**, (2) the **Service** stops sending to a Pod that is going away, (3) the **ReplicaSet** starts a replacement, (4) the **PodDisruptionBudget** stops a voluntary drain from taking the last ones. Four ideas you met in Labs K04, K05, K17, now working together.
 *Try it where it hurts:* scale `iac-dev` to its single Pod and kill it during a rush. A handful of failures: *that* is why prod has two.
 
 ## 🛡️ Step 3: the rule-keeper ⭐ (10 minutes)
@@ -101,11 +103,11 @@ kubectl patch validatingadmissionpolicybinding z2h-image-needs-a-version --type=
 **Two locks on one door:** the plan-time check (conftest, Infra Factory Stage 8) and this admission check protect the same things at different moments. The first is cheap and early; the second cannot be bypassed.
 
 ## 💾 Step 4: lose everything, get it back ⭐ (10 minutes)
-**1. The order book holds 1000 orders.**
+**1. The ledger holds 1000 predictions.**
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/ledger.sh seed 1000
 ```
-✔ `✔ the ledger now holds 1000 orders (saved to disk)`
+✔ `✔ the ledger now holds 1000 predictions (saved to disk)`
 **2. A backup now** (a Job made from the CronJob; it also CHECKS the file).
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/ledger.sh backup
@@ -115,14 +117,14 @@ kubectl patch validatingadmissionpolicybinding z2h-image-needs-a-version --type=
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/ledger.sh disaster
 ```
-✔ `💥 the ledger was 1000 orders, now 0.`
+✔ `💥 the ledger was 1000 predictions, now 0.`
 **4. Bring it back** (stops the ledger, puts the newest good backup in, starts it, counts).
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/ledger.sh restore
 ```
-✔ `✔ the ledger is back, holding 1000 orders`. The count returns to **1000**. ✖ Not 1000? → `./cloud-native-ops/projects/production-ready/scripts/ledger.sh backups` lists the backups. Or run all four as a drill that checks the number: `./cloud-native-ops/projects/production-ready/scripts/gameday.sh restore`.
+✔ `✔ the ledger is back, holding 1000 predictions`. The count returns to **1000**. ✖ Not 1000? → `./cloud-native-ops/projects/production-ready/scripts/ledger.sh backups` lists the backups. Or run all four as a drill that checks the number: `./cloud-native-ops/projects/production-ready/scripts/gameday.sh restore`.
 🔙 **Nothing to undo:** the drill ends with the ledger restored. To start over: `./cloud-native-ops/projects/production-ready/scripts/ledger.sh seed 1000`.
-Now think like the owner: the backup runs every 5 minutes, so you may lose **up to 5 minutes** of orders. That number is your **RPO**. The restore took about a minute: that is your **RTO**. Write both on the wall. Which one would you like to be smaller, and what would it cost? (Read [case file 2](docs/case-files.md): five backups, none restorable.)
+Now think like the owner: the backup runs every 5 minutes, so you may lose **up to 5 minutes** of predictions. That number is your **RPO**. The restore took about a minute: that is your **RTO**. Write both on the wall. Which one would you like to be smaller, and what would it cost? (Read [case file 2](docs/case-files.md): five backups, none restorable.)
 Open [`10-ledger.yaml`](manifests/10-ledger.yaml) and find the three safety habits: the backup **checks its own output**, the old copies are **pruned** (only the newest 5 stay), and `concurrencyPolicy: Forbid` **never runs two at once**.
 
 ## 💸 Step 5: money and the night shift (10 minutes)
@@ -130,7 +132,7 @@ Open [`10-ledger.yaml`](manifests/10-ledger.yaml) and find the three safety habi
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/cost-report.py
 ```
-✔ A table per cost centre (`cc-1042-chai`: `iac-dev` and `iac-prod`, with a ₹/month column) and a *Where the money can be saved* list.
+✔ A table per cost centre (`cc-1042-ipl`: `iac-dev` and `iac-prod`, with a ₹/month column) and a *Where the money can be saved* list.
 **2. Tonight's shutdown, NOW** (dev goes to 0 Pods and remembers how many it had).
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/night-shift.sh run-down
@@ -145,26 +147,26 @@ Open [`10-ledger.yaml`](manifests/10-ledger.yaml) and find the three safety habi
 👀 **You should see:** `run-down` ends with `✔ night-shift-down finished`; `status` shows dev with **0** Pods ready; `run-up` brings it back to the number it remembered. `kubectl -n iac-dev get pods` lets you watch it with your own eyes.
 🔙 **Undo:** the `run-up` command above (it remembers how many Pods each Deployment had).
 The cost report only works because **every workload carries `z2h/owner` and `z2h/cost-center` labels** (put there by Terraform, **required** by the admission policy): an unlabelled namespace is named in the report as *"nobody is billed"*. That is **FinOps** in one sentence: *make cost visible, give it a name, then automate the saving.*
-The night shift is a **CronJob in Indian time** (`timeZone: Asia/Kolkata`): 22:00 down, 07:00 up. Its permissions are **only** in `iac-dev` and `iac-staging`: `kubectl auth can-i patch deployments/scale -n iac-prod --as=system:serviceaccount:chai-ops:night-shift` says **no**, and the admission policy would refuse anyway. (The rupee rates are an illustrative rate card; change them with `--cpu-rate` and `--mem-rate`.)
+The night shift is a **CronJob in Indian time** (`timeZone: Asia/Kolkata`): 22:00 down, 07:00 up. Its permissions are **only** in `iac-dev` and `iac-staging`: `kubectl auth can-i patch deployments/scale -n iac-prod --as=system:serviceaccount:ipl-ops:night-shift` says **no**, and the admission policy would refuse anyway. (The rupee rates are an illustrative rate card; change them with `--cpu-rate` and `--mem-rate`.)
 *Right-sizing:* once `metrics-server` has data, the report shows how much of the reserved CPU is **used**. Reserved but unused is money paid for nothing. Lower the requests, or let the autoscaler decide.
 
 ## 📊 Step 6: are we getting better? DORA ⭐ (10 minutes)
 Ship a few changes first, so there is history. A deployment is one Helm revision, so it needs a **real change**: a new image version. Build it (about 1 minute), plan it, apply it:
 ```bash
-./cicd-observability/scripts/ensure-image.sh 1.5.1
+./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1
 ```
 ```bash
-TF_VAR_image_tag=1.5.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
+TF_VAR_image_tag=1.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
 ```
 ✔ `Plan: 0 to add, 1 to change, 0 to destroy.` (only the image tag).
 ```bash
-TF_VAR_image_tag=1.5.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod apply
+TF_VAR_image_tag=1.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod apply
 ```
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/dora.py --ns iac-prod --days 30
 ```
 ```
-DORA metrics for chai-stall in iac-prod, last 30 days   (2 deployments)
+DORA metrics for match-day in iac-prod, last 30 days   (2 deployments)
   Deployment frequency   0.07 per day            medium
   Change failure rate    0%                  elite
   Time to restore        not enough data yet
@@ -178,11 +180,11 @@ DORA metrics for chai-stall in iac-prod, last 30 days   (2 deployments)
 | **Time to restore** | after a failure, how long until a good release runs? | failed revision → next good one |
 Break something on purpose to see the numbers move. A release that cannot start (the image tag does not exist), with a 40-second patience:
 ```bash
-HELM_DRIVER=configmap helm upgrade chai-stall ./cicd-observability/k8s/chart/chai-stall -n iac-prod --reuse-values --set image.tag=1.5.99-nope --wait --timeout 40s
+HELM_DRIVER=configmap helm upgrade match-day ./cloud-native-ops/chart/match-day -n iac-prod --reuse-values --set image.tag=1.5.99-nope --wait --timeout 40s
 ```
 ✔ `Error: UPGRADE FAILED: context deadline exceeded`. Now put it back (a rollback is the "restore"):
 ```bash
-HELM_DRIVER=configmap helm rollback chai-stall -n iac-prod --wait
+HELM_DRIVER=configmap helm rollback match-day -n iac-prod --wait
 ```
 ✔ `Rollback was a success!`
 ```bash
@@ -203,7 +205,7 @@ Read [`docs/case-files.md`](docs/case-files.md): Knight Capital (one server on o
 | `up.sh` stops in step 1 | read the line it printed: it is the Infra Factory's `up.sh` (Terraform, registry, image). Fix that first |
 | the autoscaler shows `<unknown>/70%` | metrics-server needs ~1 minute, and your Pods must have CPU `requests` (they do). `kubectl top pods -A` |
 | a policy refuses a legitimate change | read the message: it says which rule and why. Fix the change, or change the policy **in Git**, never by editing live |
-| `the ledger did not start` | `kubectl -n chai-ledger get pods,pvc`: a `Pending` PVC means no StorageClass (Scenario S4.3); `up.sh` falls back to plain Pod storage and tells you |
+| `the ledger did not start` | `kubectl -n ipl-ledger get pods,pvc`: a `Pending` PVC means no StorageClass (Scenario S4.3); `up.sh` falls back to plain Pod storage and tells you |
 | `rush.sh` says no Service | build the environments first (Step 0) |
 | Kubernetes older than 1.30 | the admission policies need 1.30+; everything else works |
 

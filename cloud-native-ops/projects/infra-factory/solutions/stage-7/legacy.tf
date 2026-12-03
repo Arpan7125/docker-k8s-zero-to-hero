@@ -1,12 +1,12 @@
 # A colleague created this namespace by hand with kubectl. "import" tells Terraform: this already exists, take it over.
 import {
   to = kubernetes_namespace_v1.legacy
-  id = "chai-legacy"
+  id = "ipl-legacy"
 }
 
 resource "kubernetes_namespace_v1" "legacy" {
   metadata {
-    name = "chai-legacy"
+    name = "ipl-legacy"
 
     labels = {
       "z2h/owner"       = var.owner

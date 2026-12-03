@@ -17,6 +17,7 @@ for f in $IR/scripts/tf.sh $IR/scripts/mk-kubeconfig.sh $IR/scripts/install-terr
   command -v dash >/dev/null && run "$f is valid POSIX sh (it runs in the Terraform container, which has no bash)" dash -n "$f"
 done
 echo "Python tools"
+run "IPL Match Day app unit tests" bash -c "cd $C/app && python3 -m unittest discover -s tests"
 run "cost and DORA unit tests" bash -c "cd $C/projects/production-ready && python3 -m unittest discover -s tests"
 echo "Jenkins config"
 # Jenkins 2.580+ refuses to START when JCasC contains this removed setting ("Invalid configuration elements for DefaultCrumbIssuer").
@@ -24,14 +25,14 @@ run "Jenkins values do not use the removed excludeClientIPFromCrumb setting" bas
 echo "YAML"
 run "yaml files parse" python3 - <<'PY'
 import glob, yaml
-files = glob.glob("cloud-native-ops/**/*.y*ml", recursive=True)
+files = [f for f in glob.glob("cloud-native-ops/**/*.y*ml", recursive=True) if "/chart/" not in f]  # chart templates are Go templates, helm lint checks them
 for f in files:
     list(yaml.safe_load_all(open(f)))
 print(len(files), "files")
 PY
 echo "Terraform"
-run "the Jenkinsfile's IMAGE_TAG default equals CHAI_IMAGE_TAG (a button click must deploy an image that exists)" bash -c "t=\$(sed -n 's/^export CHAI_IMAGE_TAG=\${CHAI_IMAGE_TAG:-\(.*\)}/\1/p' cicd-observability/scripts/k8s-lib.sh); grep -q \"name: 'IMAGE_TAG', defaultValue: '\$t'\" $IR/Jenkinsfile"
-run "Terraform's default image_tag equals CHAI_IMAGE_TAG (one tag, everywhere)" bash -c "t=\$(sed -n 's/^export CHAI_IMAGE_TAG=\${CHAI_IMAGE_TAG:-\(.*\)}/\1/p' cicd-observability/scripts/k8s-lib.sh); grep -A3 'variable \"image_tag\"' $IR/terraform/variables.tf | grep -q \"default     = \\\"\$t\\\"\""
+run "the Jenkinsfile's IMAGE_TAG default equals MATCH_IMAGE_TAG (a button click must deploy an image that exists)" bash -c "t=\$(sed -n 's/^export MATCH_IMAGE_TAG=\${MATCH_IMAGE_TAG:-\([^}]*\)}.*/\1/p' cloud-native-ops/scripts/match-lib.sh); grep -q \"name: 'IMAGE_TAG', defaultValue: '\$t'\" $IR/Jenkinsfile"
+run "Terraform's default image_tag equals MATCH_IMAGE_TAG (one tag, everywhere)" bash -c "t=\$(sed -n 's/^export MATCH_IMAGE_TAG=\${MATCH_IMAGE_TAG:-\([^}]*\)}.*/\1/p' cloud-native-ops/scripts/match-lib.sh); grep -A3 'variable \"image_tag\"' $IR/terraform/variables.tf | grep -q \"default     = \\\"\$t\\\"\""
 IF=$C/projects/infra-factory
 run "the hands-on journey: README code blocks equal the tested solution files" python3 $IF/tests/sync-readme.py --check
 if command -v terraform >/dev/null; then
@@ -39,7 +40,7 @@ if command -v terraform >/dev/null; then
   run "the hands-on journey: every stage's solution is formatted" terraform fmt -check -recursive $IF/solutions
 else echo "  • terraform not installed: skipped ($IR/scripts/install-terraform.sh)"; fi
 if command -v helm >/dev/null; then
-  run "helm lint the chart with Terraform's values" bash -c "helm lint cicd-observability/k8s/chart/chai-stall --set image.tag=selftest --set-json 'commonLabels={\"z2h/owner\":\"t\"}'"
+  run "helm lint the chart with Terraform's values" bash -c "helm lint cloud-native-ops/chart/match-day --set image.tag=selftest --set-json 'commonLabels={\"z2h/owner\":\"t\"}'"
 fi
 echo "Policy"
 if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
