@@ -10,7 +10,7 @@ terraform {
 
   # Terraform's memory now lives in a Secret INSIDE the cluster (namespace tfstate), with a Lease as the lock.
   backend "kubernetes" {
-    secret_suffix = "chai"
+    secret_suffix = "ipl"
     namespace     = "tfstate"
     config_path   = "~/.kube/config"
   }

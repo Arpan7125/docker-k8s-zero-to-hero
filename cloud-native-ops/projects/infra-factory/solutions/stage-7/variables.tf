@@ -1,7 +1,7 @@
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {
@@ -24,11 +24,11 @@ variable "environments" {
 variable "image_repository" {
   description = "Where the app image lives (the registry inside your cluster)."
   type        = string
-  default     = "localhost:30500/chai-stall"
+  default     = "localhost:30500/match-day"
 }
 
 variable "image_tag" {
   description = "Which version of the app to run. Never use latest."
   type        = string
-  default     = "1.5.0"
+  default     = "1.0.0"
 }

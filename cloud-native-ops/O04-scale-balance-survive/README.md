@@ -20,7 +20,7 @@ Under *"Who served them"* you see each Pod's name with a count. **Equal numbers 
 ## 3. Autoscaling: a thermostat for Pods
 The HorizontalPodAutoscaler watches CPU and adjusts the replica count between a **min** and a **max**:
 ```bash
-kubectl -n iac-prod get hpa chai-stall -o yaml | sed -n '/spec:/,/status:/p'
+kubectl -n iac-prod get hpa match-day -o yaml | sed -n '/spec:/,/status:/p'
 ```
 Terraform wrote it (`envs/prod.tfvars`: min 2, max 5, target 70%). Three honest rules for autoscaling:
 - **Set requests honestly.** The HPA compares usage with the *request*. Request too little and it scales early; too much and it never scales (and you pay for it).
@@ -32,7 +32,7 @@ Watch it work: `rush.sh --seconds 120 --workers 6` in one terminal, `kubectl -n 
 | Idea | What it does | You can see it with |
 |---|---|---|
 | **ReplicaSet** | replaces a dead Pod | `gameday.sh kill` |
-| **Readiness probe + Service** | stops sending traffic to a Pod that is not ready or is shutting down | the failed-order count stays ~0 |
+| **Readiness probe + Service** | stops sending traffic to a Pod that is not ready or is shutting down | the failed-prediction count stays ~0 |
 | **PodDisruptionBudget** | a planned drain may not take the last Pods | `kubectl -n iac-prod get pdb` |
 | **Spread** (anti-affinity, several nodes) | one node dying does not take all copies | Lab K17 |
 ```bash

@@ -1,3 +1,3 @@
 output "release_name" {
-  value = helm_release.chai_stall.name
+  value = helm_release.match_day.name
 }

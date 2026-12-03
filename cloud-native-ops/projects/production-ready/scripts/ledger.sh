@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ledger.sh ACTION: the stall's order book, its backup, and the way back.
-#   ledger.sh seed [N]     write N orders (default 1000) into the ledger
-#   ledger.sh count        how many orders does the ledger hold?
+# ledger.sh ACTION: the match's prediction book, its backup, and the way back.
+#   ledger.sh seed [N]     write N predictions (default 1000) into the ledger
+#   ledger.sh count        how many predictions does the ledger hold?
 #   ledger.sh backup       take a backup NOW (do not wait for the 5-minute schedule) and check it
 #   ledger.sh backups      list the backups
 #   ledger.sh disaster     "someone ran the wrong command": wipe the ledger (FLUSHALL)
@@ -9,13 +9,13 @@
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 need_cluster
-NS=chai-ledger
+NS=ipl-ledger
 rc() { kubectl -n "$NS" exec deploy/ledger -- redis-cli "$@"; }
-count() { rc GET orders:total 2>/dev/null | tr -d '\r' | sed 's/^$/0/;s/(nil)/0/'; }
+count() { rc GET predictions:total 2>/dev/null | tr -d '\r' | sed 's/^$/0/;s/(nil)/0/'; }
 case "${1:-}" in
   seed)
-    n=${2:-1000}; rc SET orders:total "$n" >/dev/null; rc SET orders:note "seeded by ledger.sh" >/dev/null
-    rc SAVE >/dev/null; ok "the ledger now holds $(count) orders (saved to disk)" ;;
+    n=${2:-1000}; rc SET predictions:total "$n" >/dev/null; rc SET predictions:note "seeded by ledger.sh" >/dev/null
+    rc SAVE >/dev/null; ok "the ledger now holds $(count) predictions (saved to disk)" ;;
   count) echo "$(count)" ;;
   backup)
     say "Taking a backup now (a Job made from the CronJob)"
@@ -29,7 +29,7 @@ case "${1:-}" in
     kubectl -n "$NS" run lsb --rm -i --restart=Never --quiet --image=redis:7.4-alpine --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":999,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"lsb","image":"redis:7.4-alpine","command":["sh","-c","ls -l /backup"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"volumeMounts":[{"name":"b","mountPath":"/backup"}]}],"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"ledger-backups"}}]}}' ;;
   disaster)
     before=$(count); rc FLUSHALL >/dev/null; rc SAVE >/dev/null
-    printf '\033[1;31m💥 the ledger was %s orders, now %s. (This is the 2017 story: the live data is gone, and the only thing that matters now is the last backup.)\033[0m\n' "$before" "$(count)" ;;
+    printf '\033[1;31m💥 the ledger was %s predictions, now %s. (This is the 2017 story: the live data is gone, and the only thing that matters now is the last backup.)\033[0m\n' "$before" "$(count)" ;;
   restore)
     say "Restoring the newest backup"
     cat > /tmp/ledger-restore.yaml <<YAML
@@ -79,6 +79,6 @@ YAML
     kubectl -n "$NS" logs job/ledger-restore | tail -1
     kubectl -n "$NS" scale deploy/ledger --replicas=1 >/dev/null
     kubectl -n "$NS" rollout status deploy/ledger --timeout=120s >/dev/null || die "the ledger did not start again: kubectl -n $NS get pods"
-    ok "the ledger is back, holding $(count) orders" ;;
+    ok "the ledger is back, holding $(count) predictions" ;;
   *) sed -n '2,10p' "$0"; exit 1 ;;
 esac

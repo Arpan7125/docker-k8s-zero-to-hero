@@ -1,0 +1,8 @@
+# Production: THREE replicas behind the Gateway, protected against drains, with network rules.
+# Three (not one or two) so a release is VISIBLE: rolling moves one Pod at a time (3 -> 4 -> 3 ...), a node can fail
+# without taking the scoreboard down. Real production sizes this from load, not from a lesson.
+replicaCount: 3
+podDisruptionBudget:
+  enabled: true
+networkPolicy:
+  enabled: true

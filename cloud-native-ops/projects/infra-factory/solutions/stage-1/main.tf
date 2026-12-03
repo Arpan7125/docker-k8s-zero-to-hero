@@ -15,10 +15,10 @@ provider "kubernetes" {
 
 resource "kubernetes_namespace_v1" "env" {
   metadata {
-    name = "chai-dev"
+    name = "ipl-dev"
 
     labels = {
-      "z2h/owner"       = "chai-platform-team"
+      "z2h/owner"       = "ipl-platform-team"
       "z2h/cost-center" = "CC-1001"
       "z2h/env"         = "dev"
     }

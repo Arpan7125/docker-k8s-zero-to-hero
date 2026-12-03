@@ -4,13 +4,13 @@
 #
 #   ./cloud-native-ops/projects/infra-factory/tests/journey-test.sh            needs: a cluster, kubectl, terraform (up.sh --basic installs it)
 #   JOURNEY_SKIP_APP=1 ...                                                     skip stages 7 and 8 (they need the image registry and Docker)
-# CI runs this on a throwaway kind cluster. It creates and destroys namespaces chai-* and tfstate: use a disposable cluster.
+# CI runs this on a throwaway kind cluster. It creates and destroys namespaces ipl-* and tfstate: use a disposable cluster.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 COURSE="$(cd "$HERE/../../.." && pwd)"
 SOL="$HERE/solutions"
 export PATH="$HOME/.local/bin:$PATH"
-WORK=$(mktemp -d); export CHAI_INFRA="$WORK"
+WORK=$(mktemp -d); export IPL_INFRA="$WORK"
 fails=0
 pass() { printf '  \033[1;32m✔\033[0m %s\n' "$*"; }
 miss() { printf '  \033[1;31m✖\033[0m %s\n' "$*"; fails=$((fails+1)); }
@@ -37,7 +37,7 @@ ok_cmd "terraform validate" tf validate -no-color
 expect "plan: 1 to add" 'Plan: 1 to add, 0 to change, 0 to destroy' tf plan -input=false -no-color
 expect "apply creates it" 'Apply complete! Resources: 1 added' tf apply -auto-approve -input=false -no-color
 expect "second plan: no changes (idempotent)" 'No changes' tf plan -input=false -no-color
-ok_cmd "kubectl sees the namespace and its owner label" bash -c "kubectl get ns chai-dev -o jsonpath='{.metadata.labels.z2h/owner}' | grep -q chai-platform-team"
+ok_cmd "kubectl sees the namespace and its owner label" bash -c "kubectl get ns ipl-dev -o jsonpath='{.metadata.labels.z2h/owner}' | grep -q ipl-platform-team"
 ok_cmd "state file exists locally" test -s "$WORK/terraform.tfstate"
 check 1
 
@@ -45,7 +45,7 @@ stage "Stage 2: variables, outputs, forces replacement"
 put stage-2
 expect "plan only adds the output" 'Changes to Outputs' tf plan -input=false -no-color
 expect "apply stores the output" 'Apply complete' tf apply -auto-approve -input=false -no-color
-expect "terraform output" 'chai-dev' tf output namespace
+expect "terraform output" 'ipl-dev' tf output namespace
 expect "a different env FORCES REPLACEMENT" 'forces replacement' tf plan -input=false -no-color -var env=staging
 check 2
 
@@ -53,18 +53,18 @@ stage "Stage 3: landing zone and drift"
 put stage-3
 expect "plan: 3 to add" 'Plan: 3 to add, 0 to change, 0 to destroy' tf plan -input=false -no-color
 expect "apply" 'Apply complete! Resources: 3 added' tf apply -auto-approve -input=false -no-color
-ok_cmd "quota pods = 6" bash -c "[ \"\$(kubectl -n chai-dev get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 6 ]"
+ok_cmd "quota pods = 6" bash -c "[ \"\$(kubectl -n ipl-dev get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 6 ]"
 expect "state list shows the quota" 'kubernetes_resource_quota_v1.budget' tf state list
-kubectl -n chai-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}' >/dev/null
+kubectl -n ipl-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}' >/dev/null
 expect "the hand-edit is DETECTED (drift)" 'Plan: 0 to add, 1 to change, 0 to destroy' tf plan -input=false -no-color
 expect "apply puts it back" 'Apply complete! Resources: 0 added, 1 changed' tf apply -auto-approve -input=false -no-color
-ok_cmd "quota pods = 6 again" bash -c "[ \"\$(kubectl -n chai-dev get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 6 ]"
+ok_cmd "quota pods = 6 again" bash -c "[ \"\$(kubectl -n ipl-dev get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 6 ]"
 check 3
 
 stage "Stage 4: remote state and the lock"
 put stage-4
 expect "migrate state to the cluster" 'Successfully configured the backend' tf init -migrate-state -force-copy -input=false -no-color
-ok_cmd "the state Secret exists" kubectl -n tfstate get secret tfstate-default-chai
+ok_cmd "the state Secret exists" kubectl -n tfstate get secret tfstate-default-ipl
 rm -f "$WORK/terraform.tfstate" "$WORK/terraform.tfstate.backup"
 expect "plan after the move: no changes (nothing lost)" 'No changes' tf plan -input=false -no-color
 # the lock: an apply that waits at its confirmation prompt holds the lock (stdin stays open for 25 s)
@@ -86,16 +86,16 @@ mv "$WORK/moved.tf.off" "$WORK/moved.tf"
 cp "$SOL/stage-5/terraform.tfvars" "$WORK/"
 expect "tfvars: 8 to add (staging + prod)" 'Plan: 8 to add, 0 to change, 0 to destroy' tf plan -input=false -no-color
 expect "apply" 'Apply complete! Resources: 8 added' tf apply -auto-approve -input=false -no-color
-ok_cmd "three environments exist" kubectl get ns chai-dev chai-staging chai-prod
-ok_cmd "prod's quota is 20" bash -c "[ \"\$(kubectl -n chai-prod get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 20 ]"
+ok_cmd "three environments exist" kubectl get ns ipl-dev ipl-staging ipl-prod
+ok_cmd "prod's quota is 20" bash -c "[ \"\$(kubectl -n ipl-prod get resourcequota environment-budget -o jsonpath='{.spec.hard.pods}')\" = 20 ]"
 check 5
 
 stage "Stage 6: import"
-kubectl create namespace chai-legacy >/dev/null 2>&1
+kubectl create namespace ipl-legacy >/dev/null 2>&1
 cat > "$WORK/legacy.tf" <<'EOT'
 resource "kubernetes_namespace_v1" "legacy" {
   metadata {
-    name = "chai-legacy"
+    name = "ipl-legacy"
   }
 }
 EOT
@@ -103,14 +103,14 @@ expect_fail "the naive way fails: it already exists" 'already exists' tf apply -
 put stage-6
 expect "plan: 1 to import" '1 to import' tf plan -input=false -no-color
 expect "apply imports it" '1 imported' tf apply -auto-approve -input=false -no-color
-ok_cmd "chai-legacy now has the owner label" bash -c "[ -n \"\$(kubectl get ns chai-legacy -o jsonpath='{.metadata.labels.z2h/owner}')\" ]"
+ok_cmd "ipl-legacy now has the owner label" bash -c "[ -n \"\$(kubectl get ns ipl-legacy -o jsonpath='{.metadata.labels.z2h/owner}')\" ]"
 check 6
 
 if [ "${JOURNEY_SKIP_APP:-0}" = 1 ]; then
   stage "Stages 7 and 8 skipped (JOURNEY_SKIP_APP=1)"
 else
   stage "Stage 7: the app with Helm"
-  put stage-7; cp -r "$COURSE/cicd-observability/k8s/chart/chai-stall" "$WORK/chart"
+  put stage-7; cp -r "$COURSE/cloud-native-ops/chart/match-day" "$WORK/chart"
   ok_cmd "terraform init (helm provider)" tf init -input=false -no-color
   ok_cmd "terraform validate" tf validate -no-color
   expect "plan: 3 releases" 'Plan: 3 to add, 0 to change, 0 to destroy' tf plan -input=false -no-color
@@ -119,8 +119,8 @@ else
   sed -i 's/dev     = { pod_limit = 6, replicas = 1 }/dev     = { pod_limit = 6, replicas = 2 }/' "$WORK/terraform.tfvars"
   expect "changing replicas is a 1-line plan" 'Plan: 0 to add, 1 to change, 0 to destroy' tf plan -input=false -no-color
   expect "apply" 'Apply complete! Resources: 0 added, 1 changed' tf apply -auto-approve -input=false -no-color
-  ok_cmd "dev now runs 2 Pods" bash -c "[ \"\$(kubectl -n chai-dev get deploy chai-stall -o jsonpath='{.status.readyReplicas}')\" = 2 ]"
-  expect "a new image tag changes each environment's release (3 to change)" 'Plan: 0 to add, 3 to change, 0 to destroy' tf plan -input=false -no-color -var image_tag=1.5.1
+  ok_cmd "dev now runs 2 Pods" bash -c "[ \"\$(kubectl -n ipl-dev get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 2 ]"
+  expect "a new image tag changes each environment's release (3 to change)" 'Plan: 0 to add, 3 to change, 0 to destroy' tf plan -input=false -no-color -var image_tag=1.0.1
   cp "$SOL/stage-7/terraform.tfvars" "$WORK/"; expect "back to 1 replica" 'Apply complete' tf apply -auto-approve -input=false -no-color
 
   stage "Stage 8: policy"
@@ -130,7 +130,7 @@ fi
 
 stage "Stage 10: destroy"
 expect "destroy" 'Destroy complete' tf destroy -auto-approve -input=false -no-color
-ok_cmd "no chai namespace is left" bash -c "[ -z \"\$(kubectl get ns -o name | grep -E 'namespace/chai-(dev|staging|prod|legacy)')\" ]"
+ok_cmd "no ipl namespace is left" bash -c "[ -z \"\$(kubectl get ns -o name | grep -E 'namespace/ipl-(dev|staging|prod|legacy)')\" ]"
 check 10
 
 stage "cleanup.sh: removes the state store, and is safe to repeat"

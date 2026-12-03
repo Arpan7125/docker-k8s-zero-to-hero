@@ -1,7 +1,7 @@
 variable "owner" {
   description = "The team that answers when it breaks."
   type        = string
-  default     = "chai-platform-team"
+  default     = "ipl-platform-team"
 }
 
 variable "cost_center" {

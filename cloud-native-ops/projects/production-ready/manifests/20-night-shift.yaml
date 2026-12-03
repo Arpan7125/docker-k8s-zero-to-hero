@@ -6,14 +6,14 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: chai-ops
+  name: ipl-ops
   labels:
     pod-security.kubernetes.io/enforce: restricted
     app.kubernetes.io/part-of: production-ready
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: { name: night-shift, namespace: chai-ops }
+metadata: { name: night-shift, namespace: ipl-ops }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -26,7 +26,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata: { name: z2h-night-shift-find }
-subjects: [{ kind: ServiceAccount, name: night-shift, namespace: chai-ops }]
+subjects: [{ kind: ServiceAccount, name: night-shift, namespace: ipl-ops }]
 roleRef: { kind: ClusterRole, name: z2h-night-shift-find, apiGroup: rbac.authorization.k8s.io }
 ---
 # The power to scale, handed out PER NAMESPACE by scripts/night-shift.sh (a RoleBinding in iac-dev and in iac-staging only).
@@ -43,7 +43,7 @@ rules:
 ---
 apiVersion: batch/v1
 kind: CronJob
-metadata: { name: night-shift-down, namespace: chai-ops }
+metadata: { name: night-shift-down, namespace: ipl-ops }
 spec:
   schedule: "0 22 * * *"
   timeZone: Asia/Kolkata
@@ -80,7 +80,7 @@ spec:
 ---
 apiVersion: batch/v1
 kind: CronJob
-metadata: { name: night-shift-up, namespace: chai-ops }
+metadata: { name: night-shift-up, namespace: ipl-ops }
 spec:
   schedule: "0 7 * * *"
   timeZone: Asia/Kolkata

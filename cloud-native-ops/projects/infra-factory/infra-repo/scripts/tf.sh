@@ -29,9 +29,9 @@ KC=${KUBECONFIG_PATH:-${KUBECONFIG:-$HOME/.kube/config}}
 KC=${KC%%:*}                                                    # if KUBECONFIG lists several files, use the first
 [ -f "$KC" ] || [ "$ACTION" = check ] || [ "$ACTION" = policy ] || [ "$ACTION" = policy-test ] || die "no kubeconfig at $KC. Point kubectl at your cluster first (kubectl get nodes must work)."
 
-# The chart: your repo carries its own copy (chart/chai-stall); the course folder is the fallback.
-if [ -d "$HERE/chart/chai-stall" ]; then CHART="$HERE/chart/chai-stall"
-else CHART="$(cd "$HERE/../../../../cicd-observability/k8s/chart/chai-stall" 2>/dev/null && pwd)" || die "cannot find the Helm chart"; fi
+# The chart: your repo carries its own copy (chart/match-day); the course folder is the fallback.
+if [ -d "$HERE/chart/match-day" ]; then CHART="$HERE/chart/match-day"
+else CHART="$(cd "$HERE/../../../../cloud-native-ops/chart/match-day" 2>/dev/null && pwd)" || die "cannot find the Helm chart"; fi
 
 export TF_DATA_DIR="$HERE/.terraform-$ENV"                      # one working copy per environment: switching never confuses the backend
 export TF_IN_AUTOMATION=1

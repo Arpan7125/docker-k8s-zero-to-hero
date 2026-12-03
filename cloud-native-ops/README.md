@@ -8,8 +8,8 @@ You will build whole environments with **Terraform**, ship them with a **pipelin
   🧱 a text file builds dev, staging and prod: same blueprint, three sizes
   🔍 terraform plan = the architect's drawing, read BEFORE a single brick is laid
   🛂 a robot inspector refuses "latest" images and ownerless namespaces before anything is built
-  💾 wipe the order book, restore the backup, count the orders: 1000 again
-  🔥 Diwali rush: the autoscaler opens counters, a Pod is killed mid-rush, customers barely notice
+  💾 wipe the predictions ledger, restore the backup, count: 1000 again
+  🔥 final-over rush: the autoscaler adds Pods, one is killed mid-rush, fans barely notice
   🕵️ four real company disasters, and the one lock that would have saved each
 ```
 
@@ -24,10 +24,10 @@ You can run `kubectl apply` ([K04](../kubernetes/04-deployments/README.md)) and 
 | [**O02**](O02-state-modules-environments/README.md) | **state, modules, environments**; `import`, `moved` | 🔒 the lock refuses a second writer |
 | [**O03**](O03-iac-in-cicd/README.md) | **infrastructure in a pipeline**: saved plans, policy, approval, image lifecycle, secrets | 🛂 the inspector says no to `latest` |
 | [**O04**](O04-scale-balance-survive/README.md) | **autoscaling, load balancing, reliability** | 💀 kill a Pod mid-rush |
-| [**O05**](O05-backup-security-cost/README.md) | **backup, security layers, cost, DORA, failure analysis** | 💾 get the order book back |
+| [**O05**](O05-backup-security-cost/README.md) | **backup, security layers, cost, DORA, failure analysis** | 💾 get the ledger back |
 | [**O06**](O06-managed-kubernetes/README.md) | **managed Kubernetes** (EKS · GKE · AKS), day-2 operations | ☁️ the same workflow, a bigger cluster |
 | [🏁 **Infra Factory**](projects/infra-factory/README.md) | **hands-on Terraform**: you write the code and type the commands, from your first resource to modules, state, import, Helm, policy and a pipeline | 🧱 you build dev, staging and prod from files *you* wrote |
-| [🏁 **Production Ready**](projects/production-ready/README.md) | the **end-to-end project**: CI/CD + Kubernetes + monitoring + policy + backup + cost + DORA | 🪔 survive the Diwali rush |
+| [🏁 **Production Ready**](projects/production-ready/README.md) | the **end-to-end project**: CI/CD + Kubernetes + monitoring + policy + backup + cost + DORA | 🏏 survive the final-over rush |
 
 **Suggested path:** O00 → O01 → *Infra Factory* (stages 1–8, you write the Terraform) → O02 → O03 (or *Infra Factory* stage 9) → O04 → O05 → *Production Ready* → O06.
 In a hurry? Do the two projects: each one has a ⭐ live path.
@@ -58,7 +58,7 @@ git pull
 ### Infra Factory (Terraform): about 1.5 GB free
 ```bash
 ./cloud-native-ops/projects/infra-factory/scripts/up.sh --basic     # start (~1 min): installs the terraform program + a place for its state, no sudo
-mkdir -p ~/chai-infra && cd ~/chai-infra                            # YOUR folder: you write the Terraform here
+mkdir -p ~/ipl-infra && cd ~/ipl-infra                            # YOUR folder: you write the Terraform here
 terraform version
 ```
 Then follow the [project README](projects/infra-factory/README.md): **you write the files and type the real `terraform` commands**: `init`, `plan`, `apply`, drift, remote state and its lock, modules with `moved`, `import`, the Helm provider, a policy check, and `destroy`. After every stage: `./cloud-native-ops/projects/infra-factory/scripts/check.sh N` tells you what is missing.

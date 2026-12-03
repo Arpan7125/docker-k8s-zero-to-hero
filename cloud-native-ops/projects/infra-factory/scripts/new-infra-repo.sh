@@ -22,12 +22,12 @@ say "Building your repository in $DIR"
 mkdir -p "$DIR"
 cp -r "$REPO/." "$DIR/"
 rm -rf "$DIR"/.terraform-* "$DIR"/.plans
-mkdir -p "$DIR/chart"; cp -r "$COURSE_ROOT/cicd-observability/k8s/chart/chai-stall" "$DIR/chart/chai-stall"
+mkdir -p "$DIR/chart"; cp -r "$COURSE_ROOT/cloud-native-ops/chart/match-day" "$DIR/chart/match-day"
 cd "$DIR"
 git init -q -b main
-git config user.name  "$(git config --global user.name  2>/dev/null || echo 'Chai Dev')"
-git config user.email "$(git config --global user.email 2>/dev/null || echo 'dev@stall.local')"
-git add -A && git commit -qm "Initial commit: the Chai Stall's infrastructure as code"
+git config user.name  "$(git config --global user.name  2>/dev/null || echo 'Match Day Dev')"
+git config user.email "$(git config --global user.email 2>/dev/null || echo 'dev@matchday.local')"
+git add -A && git commit -qm "Initial commit: the IPL Match Day's infrastructure as code"
 
 API=http://localhost:3001/api/v1
 say "Creating the repository on the Git server"

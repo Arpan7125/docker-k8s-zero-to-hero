@@ -12,7 +12,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 need_cluster; need_helm
 cluster_healthy
-need_memory 1500 "Production Ready" chai-ledger
+need_memory 1500 "Production Ready" ipl-ledger
 
 say "1/7 Infra Factory basics"
 "$INFRA/scripts/up.sh"
@@ -42,10 +42,10 @@ for e in dev prod; do
     printf '\033[1;31m✖ the evidence, before you do anything else:\033[0m\n'
     kubectl -n "iac-$e" get pods -o wide 2>&1 | head -10
     kubectl -n "iac-$e" get events --sort-by=.lastTimestamp 2>&1 | tail -8
-    kubectl -n "iac-$e" describe pod -l app.kubernetes.io/name=chai-stall 2>&1 | grep -E "Image:|Reason|Message|Exit Code|OOMKilled|Failed|Back-off|Events:" | head -14
+    kubectl -n "iac-$e" describe pod -l app.kubernetes.io/name=match-day 2>&1 | grep -E "Image:|Reason|Message|Exit Code|OOMKilled|Failed|Back-off|Events:" | head -14
     printf '\033[1;31m✖ what the container itself printed before it died (the real reason for a CrashLoopBackOff):\033[0m\n'
-    kubectl -n "iac-$e" logs -l app.kubernetes.io/name=chai-stall --previous --tail=25 2>&1 | head -40
-    die "terraform apply failed for $e (above). ImagePullBackOff = the image is missing: ./cicd-observability/scripts/ensure-image.sh. Pending = the cluster is full: kubectl describe node"
+    kubectl -n "iac-$e" logs -l app.kubernetes.io/name=match-day --previous --tail=25 2>&1 | head -40
+    die "terraform apply failed for $e (above). ImagePullBackOff = the image is missing: ./cloud-native-ops/scripts/ensure-match-image.sh. Pending = the cluster is full: kubectl describe node"
   fi
   ok "$e is built"
 done
@@ -59,11 +59,11 @@ out=$(kubectl apply -f "$HERE/manifests/10-ledger.yaml" 2>&1) || die "kubectl ap
 if [ "$NO_SC" = 1 ]; then
   warn "this cluster has no default StorageClass, so volumes would stay Pending (Scenario S4.3). Using plain Pod storage instead:"
   warn "the ledger and its backups survive a Pod restart only on THIS node's lifetime. Fine for learning; install a StorageClass for real."
-  kubectl -n chai-ledger patch deploy ledger --type=json -p '[{"op":"replace","path":"/spec/template/spec/volumes/0","value":{"name":"data","emptyDir":{}}}]' >/dev/null
-  kubectl -n chai-ledger patch cronjob ledger-backup --type=json -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/volumes/0","value":{"name":"backup","emptyDir":{}}}]' >/dev/null
-  kubectl -n chai-ledger delete pvc ledger-data ledger-backups --ignore-not-found --wait=false >/dev/null
+  kubectl -n ipl-ledger patch deploy ledger --type=json -p '[{"op":"replace","path":"/spec/template/spec/volumes/0","value":{"name":"data","emptyDir":{}}}]' >/dev/null
+  kubectl -n ipl-ledger patch cronjob ledger-backup --type=json -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/volumes/0","value":{"name":"backup","emptyDir":{}}}]' >/dev/null
+  kubectl -n ipl-ledger delete pvc ledger-data ledger-backups --ignore-not-found --wait=false >/dev/null
 fi
-kubectl -n chai-ledger rollout status deploy/ledger --timeout=3m >/dev/null || die "the ledger did not start: kubectl -n chai-ledger get pods,pvc"
+kubectl -n ipl-ledger rollout status deploy/ledger --timeout=3m >/dev/null || die "the ledger did not start: kubectl -n ipl-ledger get pods,pvc"
 "$HERE/scripts/ledger.sh" seed 1000 >/dev/null
 "$HERE/scripts/ledger.sh" backup
 

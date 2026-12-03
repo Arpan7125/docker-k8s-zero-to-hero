@@ -49,7 +49,7 @@ t "policy REFUSES a 1-replica prod with a runaway autoscaler" not "${CT[@]}" tes
 TF_VAR_image_tag=latest tf dev plan >/dev/null 2>&1
 t "policy REFUSES the image tag 'latest'" not "${CT[@]}" test --policy policy .plans/dev.json
 t "plan + apply prod" bash -c "'$REPO/scripts/tf.sh' prod plan && '$REPO/scripts/tf.sh' prod apply"
-t "prod has an autoscaler and a PodDisruptionBudget" kubectl -n iac-prod get hpa/chai-stall pdb/chai-stall
+t "prod has an autoscaler and a PodDisruptionBudget" kubectl -n iac-prod get hpa/match-day pdb/match-day
 t "the runner cannot touch nodes" not kubectl auth can-i delete nodes --as=system:serviceaccount:cicd:terraform-runner
 t "destroy dev and prod" bash -c "'$REPO/scripts/tf.sh' dev destroy && '$REPO/scripts/tf.sh' prod destroy"
 t "nothing is left behind" not bash -c "kubectl get ns iac-dev iac-prod 2>/dev/null | grep -q iac"

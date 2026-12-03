@@ -7,7 +7,7 @@ ns(labels) := {"address": "module.environment.kubernetes_namespace_v1.this", "ty
 
 quota := {"address": "q", "type": "kubernetes_resource_quota_v1", "change": {"after": {}}}
 
-release(v) := {"address": "module.app.helm_release.chai_stall", "type": "helm_release", "change": {"after": {"values": [yaml.marshal(v)]}}}
+release(v) := {"address": "module.app.helm_release.match_day", "type": "helm_release", "change": {"after": {"values": [yaml.marshal(v)]}}}
 
 good_labels := {"z2h/owner": "team", "z2h/cost-center": "cc-1", "pod-security.kubernetes.io/enforce": "restricted"}
 

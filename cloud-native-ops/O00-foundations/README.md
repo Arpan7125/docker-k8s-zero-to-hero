@@ -5,11 +5,11 @@
 By now you can run an app (Docker), run it well (Kubernetes) and ship it (CI/CD, observability). This track answers the next question every team asks: **"how do we make 3 identical environments, change them safely, and still sleep at night?"**
 
 ## 1. The problem: ClickOps
-Imagine opening three chai stalls by phoning the carpenter, the electrician and the plumber each time and *explaining* what you want. Stall 2 gets one more socket. Stall 3 has a different tap. A year later nobody knows why.
+Imagine preparing three cricket grounds by phoning the groundsman, the electrician and the plumber each time and *explaining* what you want. Ground 2 gets one more floodlight. Ground 3 has a different pitch cover. A year later nobody knows why.
 That is **ClickOps**: building infrastructure by clicking and typing commands. It does not scale, it cannot be reviewed, and it cannot be repeated.
 
 ## 2. The idea: Infrastructure as Code (IaC)
-Write the **blueprint** instead. A text file that says *"3 stalls, each with a counter, a socket, a tap"*. A tool reads it and builds exactly that.
+Write the **blueprint** instead. A text file that says *"3 grounds, each with a pitch, a floodlight, a tap"*. A tool reads it and builds exactly that.
 - **Declarative**: you describe the end result (*"I want 3 replicas"*), not the steps. Kubernetes manifests already work like this (Lab K00): *desired state*. Terraform brings the same idea to **everything around** Kubernetes.
 - **Versioned**: it lives in Git. Who changed the quota, when, and why? `git log` answers.
 - **Repeatable**: dev, staging and prod come from the same blueprint, with different numbers.
@@ -18,14 +18,14 @@ Write the **blueprint** instead. A text file that says *"3 stalls, each with a c
 | Tool | What it is good at | You already used it for |
 |---|---|---|
 | `kubectl apply` | the objects *inside* a cluster | all the K-labs |
-| **Helm** | packaging an app: templates + values | the Chai Stall chart |
+| **Helm** | packaging an app: templates + values | the IPL Match Day chart |
 | **Terraform** | the *environment* around apps: namespaces, quotas, networks, access, clusters, clouds | **this track** |
 | Pipelines (Jenkins) | running all of it the same way, every time, with approvals | Ship It |
 
-*Terraform vs Helm:* Helm answers "what is a Chai Stall?" (Deployment, Service, probes). Terraform answers "where does it live, how big, who may touch it, and is the place safe?". They work together: the infra-factory project uses **Terraform to release the Helm chart**.
+*Terraform vs Helm:* Helm answers "what is a IPL Match Day?" (Deployment, Service, probes). Terraform answers "where does it live, how big, who may touch it, and is the place safe?". They work together: the infra-factory project uses **Terraform to release the Helm chart**.
 
 ## 3. The Terraform vocabulary (learn these 8 words)
-| Word | In chai-stall words |
+| Word | In match-day words |
 |---|---|
 | **provider** | the translator to a platform (Kubernetes, AWS, GCP, Helm…). Without it Terraform knows nothing |
 | **resource** | one thing to build: a namespace, a quota |
@@ -34,8 +34,8 @@ Write the **blueprint** instead. A text file that says *"3 stalls, each with a c
 | **module** | a reusable recipe: "a landing zone". Written once, used for dev, staging and prod |
 | **plan** | the architect's drawing: *what I WILL do*. Reading it is the whole safety of Terraform |
 | **apply** | build what the plan said |
-| **state** | the architect's notebook of what is already built. Lose it, and he builds a second stall next to the first |
-Two companions: **drift** (someone changed the building by hand, so the blueprint and the stall disagree) and **policy** (the inspector who reads the drawing before you build).
+| **state** | the architect's notebook of what is already built. Lose it, and he builds a second stadium next to the first |
+Two companions: **drift** (someone changed the building by hand, so the blueprint and the ground disagree) and **policy** (the inspector who reads the drawing before you build).
 
 ## 4. The cloud-native workflow, end to end
 ```
@@ -57,7 +57,7 @@ A service is reliable when users can depend on it **and** you can change it ofte
 - **Redundancy**: 2+ copies (Lab K04), spread out (K17), with a **PodDisruptionBudget**.
 - **Self-healing and probes** (K08): the cluster restarts what is sick and stops sending traffic to what is not ready.
 - **Autoscaling and load balancing** (K13, K05): capacity follows demand.
-- **SLOs and error budgets** (C09): "99% of orders succeed" is a *promise*; the 1% you may fail is a *budget* to spend on shipping change.
+- **SLOs and error budgets** (C09): "99% of predictions succeed" is a *promise*; the 1% you may fail is a *budget* to spend on shipping change.
 - **Backups with a tested restore**, and two numbers: **RPO** (how much data can we lose?) and **RTO** (how long can we be down?).
 - **Guardrails** that limit the blast radius of a mistake.
 - **Practice**: game days, case files, blameless postmortems.

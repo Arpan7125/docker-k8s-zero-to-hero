@@ -14,14 +14,14 @@
 > 6. 📝 **This is a demo, not production.** On a small lab (under about 2.6 GB free) the scripts print a *DEMO MODE* / *SMALL LAB* notice and switch to **smaller demo sizes** by themselves (for example Jenkins with a 512 MB Java heap, Prometheus keeping 2 hours of data); force the normal sizes with `SMALL_LAB=0`. A real cluster would give each of these tools more room (for example Jenkins about 2 GB, Prometheus several GB) and would run them on separate nodes. If a Pod stays Pending or keeps restarting, memory is the reason: free some or use a bigger cluster.
 > 7. 💻 **Best way to learn: your own computer.** [Run every project on a local kind cluster](../../../../cicd-observability/local-cluster/README.md) that stays up until you stop it (`local-cluster.sh check` tells you if your machine is ready).
 
-## 🧠 The idea, in one chai franchise
-You run one chai stall. It works. Now you want **three**: a practice stall (dev), a trial stall (staging), the real one (prod).
+## 🧠 The idea, in one cricket league
+You run the servers for one **IPL Match Day** app. It works. Now you want **three** copies: a practice one (dev), a rehearsal one (staging), the real one (prod).
 
-- **ClickOps** = you walk to each site and tell the workers what to build. Each stall comes out a little different. Nobody remembers who told whom what.
+- **ClickOps** = you walk to each stadium and tell the groundsmen what to build. Each ground comes out a little different. Nobody remembers who told whom what.
 - **Infrastructure as Code** = you hand over **one written blueprint**. Same blueprint, three sites, three sizes. The blueprint sits in Git, so you can read who changed what and when.
 - **`terraform plan`** = the architect shows you the drawing **before** a single brick is laid: *"I will add 8 things, change 1, destroy 0."* You approve the drawing, **then** it is built.
-- **State** = the architect's notebook of what is already built. If the notebook is lost, he starts building a second stall next to the first. So the notebook lives somewhere safe, and only one person may write in it at a time (**the lock**).
-- **Drift** = a worker quietly makes the counter bigger "just this once". The blueprint no longer matches the stall. A drift check finds it.
+- **State** = the architect's notebook of what is already built. If the notebook is lost, he starts building a second stadium next to the first. So the notebook lives somewhere safe, and only one person may write in it at a time (**the lock**).
+- **Drift** = a groundsman quietly widens the boundary rope "just this once". The blueprint no longer matches the ground. A drift check finds it.
 - **Policy** = a building inspector who reads the drawing and says "no fire exit, I will not allow this" **before** you build.
 
 ```
@@ -34,7 +34,7 @@ You run one chai stall. It works. Now you want **three**: a practice stall (dev)
      │                              saved plan   conftest says NO to "latest" images, ownerless namespaces,
      │                                           1-replica prod, runaway autoscalers
      ▼
- Terraform ──▶ your cluster:  iac-dev │ iac-staging │ iac-prod     (each: namespace + quota + network rules + RBAC + the Chai Stall)
+ Terraform ──▶ your cluster:  iac-dev │ iac-staging │ iac-prod     (each: namespace + quota + network rules + RBAC + the IPL Match Day)
      │
      └── state in a Secret in the cluster (namespace tfstate), with a lock
 ```
@@ -50,7 +50,7 @@ Then start it:
 ```bash
 ./cloud-native-ops/projects/infra-factory/scripts/up.sh
 ```
-It installs the `terraform` command if you do not have it (no sudo, SHA-256 checked), a light platform (image registry), builds the Chai Stall image **inside your cluster**, and creates the **state store** and the **runner's permissions**. It ends by checking itself. You want all ✔.
+It installs the `terraform` command if you do not have it (no sudo, SHA-256 checked), a light platform (image registry), builds the IPL Match Day image **inside your cluster**, and creates the **state store** and the **runner's permissions**. It ends by checking itself. You want all ✔.
 
 ## 🏗️ Step 1: your first environment, by hand ⭐ (10 minutes)
 **1. The drawing.**
@@ -207,7 +207,7 @@ Open Jenkins http://localhost:8081 (login `admin` / `z2h-jenkins`) → click **i
 |---|---|---|
 | **TARGET_ENV** | which environment: `dev`, `staging`, `prod` | per row below |
 | **ACTION** | `plan-only` changes nothing; `plan-and-apply`; `drift-check`; `destroy` | per row below |
-| **IMAGE_TAG** | the app version Terraform runs (never `latest`) | `1.5.0` (the image `up.sh` built) |
+| **IMAGE_TAG** | the app version Terraform runs (never `latest`) | `1.0.0` (the image `up.sh` built) |
 | **REQUIRE_APPROVAL** | ticked = the build stops and waits for you; prod always waits | ticked |
 
 When a build says **Input requested**, open the build, click **Apply**. Try these, in this order (each takes 30 to 90 seconds):
@@ -218,7 +218,7 @@ When a build says **Input requested**, open the build, click **Apply**. Try thes
 | a real change | `TARGET_ENV=dev` `ACTION=plan-and-apply` | plan → policy → **⏸ Approval** (click **Apply**) → apply → verify; green |
 | the inspector says no | `IMAGE_TAG=latest` with `plan-and-apply` | **red** at *Policy check*: `image tag "latest" is not allowed`; *Approval* and *Apply* are skipped: nothing changed, nobody was asked |
 | catch a hand-edit | run this first, then `ACTION=drift-check`: `kubectl -n iac-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'` | **red**; the log shows `"pods" = "60" -> "6"` and `• DRIFT: someone changed the cluster by hand`. Undo: run `plan-and-apply` (approve): the code wins |
-| a new version | first `./cicd-observability/scripts/ensure-image.sh 1.5.1` (about 1 minute), then `IMAGE_TAG=1.5.1` with `plan-and-apply` | green; check: `kubectl -n iac-dev get deploy chai-stall -o jsonpath='{.spec.template.spec.containers[0].image}'` prints `localhost:30500/chai-stall:1.5.1` |
+| a new version | first `./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1` (about 1 minute), then `IMAGE_TAG=1.0.1` with `plan-and-apply` | green; check: `kubectl -n iac-dev get deploy match-day -o jsonpath='{.spec.template.spec.containers[0].image}'` prints `localhost:30500/match-day:1.0.1` |
 
 > 🔁 **Did you do Infra Factory before, so `~/infra` already exists?** `up.sh --pipeline` then says `~/infra already exists: skipping`, and your copy keeps its **old `Jenkinsfile`** (its first run ends red and its default image version may not exist) and the old chart-path setting (which makes the drift check cry wolf). Refresh the two files **without losing your other work** (this replaces any change you made to those two files yourself):
 > ```bash
@@ -245,7 +245,7 @@ Read the pipeline: [`infra-repo/Jenkinsfile`](../infra-repo/Jenkinsfile). It run
 | `namespaces "tfstate" not found` | you skipped `up.sh` |
 | `Error acquiring the state lock` | another apply is running (or one was killed). Look: `kubectl -n tfstate get lease`. If you are sure nothing runs: `kubectl -n tfstate delete lease lock-tfstate-default-iac-dev` |
 | `apply` says *no saved plan* | by design: run `plan` first. A saved plan is single-use, so what you reviewed is what runs |
-| pods stay `ImagePullBackOff` | the image is missing: `./cicd-observability/scripts/ensure-image.sh` |
+| pods stay `ImagePullBackOff` | the image is missing: `./cloud-native-ops/scripts/ensure-match-image.sh` |
 | `forbidden` when the **pipeline** runs | the runner lacks a permission the code now needs: add it to `platform/00-tfstate-and-runner.yaml` **in a reviewed change**, not by hand |
 | the Jenkins job is missing | `up.sh --pipeline` creates it; or re-run `scripts/new-infra-repo.sh ~/infra2` |
 

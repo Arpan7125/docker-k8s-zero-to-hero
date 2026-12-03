@@ -13,7 +13,7 @@ terraform {
   }
 
   backend "kubernetes" {
-    secret_suffix = "chai"
+    secret_suffix = "ipl"
     namespace     = "tfstate"
     config_path   = "~/.kube/config"
   }
