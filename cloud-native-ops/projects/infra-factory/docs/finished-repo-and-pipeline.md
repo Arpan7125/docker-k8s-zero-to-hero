@@ -207,7 +207,7 @@ Open Jenkins http://localhost:8081 (login `admin` / `z2h-jenkins`) → click **i
 |---|---|---|
 | **TARGET_ENV** | which environment: `dev`, `staging`, `prod` | per row below |
 | **ACTION** | `plan-only` changes nothing; `plan-and-apply`; `drift-check`; `destroy` | per row below |
-| **IMAGE_TAG** | the app version Terraform runs (never `latest`) | `1.0.0` (the image `up.sh` built) |
+| **IMAGE_TAG** | the app version Terraform runs (never `latest`) | `2.0.0` (the image `up.sh` built) |
 | **REQUIRE_APPROVAL** | ticked = the build stops and waits for you; prod always waits | ticked |
 
 When a build says **Input requested**, open the build, click **Apply**. Try these, in this order (each takes 30 to 90 seconds):
@@ -218,7 +218,7 @@ When a build says **Input requested**, open the build, click **Apply**. Try thes
 | a real change | `TARGET_ENV=dev` `ACTION=plan-and-apply` | plan → policy → **⏸ Approval** (click **Apply**) → apply → verify; green |
 | the inspector says no | `IMAGE_TAG=latest` with `plan-and-apply` | **red** at *Policy check*: `image tag "latest" is not allowed`; *Approval* and *Apply* are skipped: nothing changed, nobody was asked |
 | catch a hand-edit | run this first, then `ACTION=drift-check`: `kubectl -n iac-dev patch resourcequota environment-budget --type=merge -p '{"spec":{"hard":{"pods":"60"}}}'` | **red**; the log shows `"pods" = "60" -> "6"` and `• DRIFT: someone changed the cluster by hand`. Undo: run `plan-and-apply` (approve): the code wins |
-| a new version | first `./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1` (about 1 minute), then `IMAGE_TAG=1.0.1` with `plan-and-apply` | green; check: `kubectl -n iac-dev get deploy match-day -o jsonpath='{.spec.template.spec.containers[0].image}'` prints `localhost:30500/match-day:1.0.1` |
+| a new version | first `./cloud-native-ops/scripts/ensure-match-image.sh 2.0.1` (about 1 minute), then `IMAGE_TAG=2.0.1` with `plan-and-apply` | green; check: `kubectl -n iac-dev get deploy match-day -o jsonpath='{.spec.template.spec.containers[0].image}'` prints `localhost:30500/match-day:2.0.1` |
 
 > 🔁 **Did you do Infra Factory before, so `~/infra` already exists?** `up.sh --pipeline` then says `~/infra already exists: skipping`, and your copy keeps its **old `Jenkinsfile`** (its first run ends red and its default image version may not exist) and the old chart-path setting (which makes the drift check cry wolf). Refresh the two files **without losing your other work** (this replaces any change you made to those two files yourself):
 > ```bash

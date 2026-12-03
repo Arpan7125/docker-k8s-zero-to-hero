@@ -845,7 +845,7 @@ variable "image_repository" {
 variable "image_tag" {
   description = "Which version of the app to run. Never use latest."
   type        = string
-  default     = "1.0.0"
+  default     = "2.0.0"
 }
 ```
 📄 **`terraform.tfvars`** (replace)
@@ -903,7 +903,7 @@ ipl-dev       match-day-...-xxxxx          1/1     Running
 ipl-staging   match-day-...-xxxxx          1/1     Running      (2 Pods)
 ipl-prod      match-day-...-xxxxx          1/1     Running      (3 Pods)
 ```
-**Open it:** `kubectl -n ipl-dev port-forward svc/match-day 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see ☕ **IPL Match Day**, its version, and the Pod that served you.
+**Open it:** `kubectl -n ipl-dev port-forward svc/match-day 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see the live **RCB vs CSK** scoreboard (real team and player names, simulated balls), buttons to **predict the next ball**, a countdown to the next delivery, your points and streak, and at the bottom the version and the Pod that served you.
 
 🔍 **Understand: change the app by changing a number.**
 1. In `terraform.tfvars` change dev's `replicas = 1` to `replicas = 2`, then:
@@ -914,10 +914,10 @@ kubectl -n ipl-dev get pods          # a second Pod appears
 ```
 2. **A new version** rolls out as a rolling update. First build the new image, then apply with the new tag **for one run only**:
 ```bash
-cd ~/docker-k8s-zero-to-hero && ./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1 && cd ~/ipl-infra
-terraform apply -var image_tag=1.0.1          # the plan says 3 to change: one release per environment
+cd ~/docker-k8s-zero-to-hero && ./cloud-native-ops/scripts/ensure-match-image.sh 2.0.1 && cd ~/ipl-infra
+terraform apply -var image_tag=2.0.1          # the plan says 3 to change: one release per environment
 helm history match-day -n ipl-dev          # two revisions: Terraform and Helm agree
-terraform apply                              # no -var: back to 1.0.0 (rolling update again)
+terraform apply                              # no -var: back to 2.0.0 (rolling update again)
 ```
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 7`
 💡 **You just learned:** one tool for platform **and** application · per-environment sizing by data · a version change is a one-line plan · Terraform's view and Helm's view of a release agree.

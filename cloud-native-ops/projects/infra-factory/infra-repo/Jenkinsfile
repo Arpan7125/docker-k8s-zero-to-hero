@@ -18,7 +18,7 @@ pipeline {
   parameters {
     choice(name: 'TARGET_ENV', choices: ['dev', 'staging', 'prod'], description: 'Which environment')
     choice(name: 'ACTION', choices: ['plan-and-apply', 'plan-only', 'drift-check', 'destroy'], description: 'plan-only changes nothing. drift-check fails the build if someone changed the cluster by hand.')
-    string(name: 'IMAGE_TAG', defaultValue: '1.0.0', description: 'The IPL Match Day image version to run (never "latest": the policy refuses it)')
+    string(name: 'IMAGE_TAG', defaultValue: '2.0.0', description: 'The IPL Match Day image version to run (never "latest": the policy refuses it)')
     booleanParam(name: 'REQUIRE_APPROVAL', defaultValue: true, description: 'Ask a human before applying. Always on for prod, whatever you tick.')
   }
 

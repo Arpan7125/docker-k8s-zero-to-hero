@@ -30,5 +30,5 @@ variable "image_repository" {
 variable "image_tag" {
   description = "Which version of the app to run. Never use latest."
   type        = string
-  default     = "1.0.0"
+  default     = "2.0.0"
 }

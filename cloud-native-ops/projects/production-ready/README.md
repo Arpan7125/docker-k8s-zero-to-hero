@@ -153,14 +153,14 @@ The night shift is a **CronJob in Indian time** (`timeZone: Asia/Kolkata`): 22:0
 ## 📊 Step 6: are we getting better? DORA ⭐ (10 minutes)
 Ship a few changes first, so there is history. A deployment is one Helm revision, so it needs a **real change**: a new image version. Build it (about 1 minute), plan it, apply it:
 ```bash
-./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1
+./cloud-native-ops/scripts/ensure-match-image.sh 2.0.1
 ```
 ```bash
-TF_VAR_image_tag=1.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
+TF_VAR_image_tag=2.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod plan
 ```
 ✔ `Plan: 0 to add, 1 to change, 0 to destroy.` (only the image tag).
 ```bash
-TF_VAR_image_tag=1.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod apply
+TF_VAR_image_tag=2.0.1 ./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh prod apply
 ```
 ```bash
 ./cloud-native-ops/projects/production-ready/scripts/dora.py --ns iac-prod --days 30
