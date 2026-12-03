@@ -29,7 +29,7 @@ Observability built in
 
 Configuration (environment variables)
   PORT           default 8080
-  APP_VERSION    default 2.0.0
+  APP_VERSION    default 1.0.0
   BALL_SECONDS   seconds per ball, default 3 (a 20-over innings lasts 6 minutes)
   OTEL_EXPORTER_OTLP_ENDPOINT   e.g. http://jaeger:4318   (empty = tracing off)
   SERVICE_NAME   default match-day
@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 PORT = int(os.environ.get("PORT", "8080"))
-APP_VERSION = os.environ.get("APP_VERSION", "2.0.0")
+APP_VERSION = os.environ.get("APP_VERSION", "1.0.0")
 SERVICE_NAME = os.environ.get("SERVICE_NAME", "match-day")
 OTLP = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").rstrip("/")
 BALL_SECONDS = float(os.environ.get("BALL_SECONDS", "3"))

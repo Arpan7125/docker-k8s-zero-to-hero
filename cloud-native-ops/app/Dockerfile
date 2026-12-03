@@ -1,6 +1,6 @@
 # 🏏 IPL Match Day: small, non-root, with a health check. Used by both cloud-native projects.
 FROM python:3.12-alpine
-ARG APP_VERSION=2.0.0
+ARG APP_VERSION=1.0.0
 ENV APP_VERSION=${APP_VERSION} PYTHONUNBUFFERED=1
 RUN adduser -D -u 10001 app
 WORKDIR /srv

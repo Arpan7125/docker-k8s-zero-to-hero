@@ -3,8 +3,8 @@
 # registry. Safe to run again. Builds INSIDE the cluster with Kaniko (no Docker, no registry login, no internet except the Python
 # base image) and pushes to the in-cluster registry that `k8s-up.sh --lite` installs. If the image is already there, it does nothing.
 #
-#   ./cloud-native-ops/scripts/ensure-match-image.sh          builds match-day:2.0.0
-#   ./cloud-native-ops/scripts/ensure-match-image.sh 2.0.1    builds that tag
+#   ./cloud-native-ops/scripts/ensure-match-image.sh          builds match-day:1.0.0
+#   ./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1    builds that tag
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/../../cicd-observability/scripts/k8s-lib.sh"

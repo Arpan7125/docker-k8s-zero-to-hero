@@ -54,8 +54,8 @@ case "$STAGE" in
   7)
     chk "chart copied into your folder (chart/Chart.yaml)" "cp -r cloud-native-ops/chart/match-day $DIR/chart" test -s "$DIR/chart/Chart.yaml"
     chk "the app is released in ipl-dev (Helm release match-day)" "terraform apply; helm list -n ipl-dev" bash -c "helm status match-day -n ipl-dev | grep -q 'STATUS: deployed'"
-    chk "dev runs 1 Pod, staging 2, prod 3 (the environments map at work)" "kubectl get deploy -A | grep match-day" bash -c "[ \"\$(kubectl -n ipl-dev get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 1 ] && [ \"\$(kubectl -n ipl-staging get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 2 ] && [ \"\$(kubectl -n ipl-prod get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 3 ]"
-    chk "no changes: the code and the cluster agree" "terraform plan shows what differs" no_changes ;;
+    chk "dev runs 1 Pod (or 2 after the experiment), staging 2, prod 3 (the environments map at work)" "kubectl get deploy -A | grep match-day   (nothing there? you probably did not type yes at the apply prompt: run terraform apply again)" bash -c "d=\$(kubectl -n ipl-dev get deploy match-day -o jsonpath='{.status.readyReplicas}'); { [ \"\$d\" = 1 ] || [ \"\$d\" = 2 ]; } && [ \"\$(kubectl -n ipl-staging get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 2 ] && [ \"\$(kubectl -n ipl-prod get deploy match-day -o jsonpath='{.status.readyReplicas}')\" = 3 ]"
+    chk "no changes: the code and the cluster agree" "terraform plan shows what differs. Plan says changes? run terraform apply and type yes (if you used -var image_tag=1.0.1, run plain terraform apply to go back to 1.0.0)" no_changes ;;
   8)
     chk "your policy file exists (policy/plan.rego)" "see the README, Stage 8" test -s "$DIR/policy/plan.rego"
     if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then

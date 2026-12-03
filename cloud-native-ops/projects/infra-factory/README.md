@@ -774,6 +774,7 @@ cd ~/docker-k8s-zero-to-hero      # (your course folder: run this from where you
 cp -r cloud-native-ops/chart/match-day ~/ipl-infra/chart        # the Helm chart, into YOUR folder
 cd ~/ipl-infra
 ```
+> Built `1.0.0` on an older copy of this course and the page looks plain? Kubernetes remembers an image by its tag, so it keeps the old one. Do the "new version" step at the end of this stage (`1.0.1`): that is exactly the situation it teaches.
 ✍️ **Write**: replace `versions.tf` and `variables.tf` (the map gains `replicas`, and there are two image variables), replace `terraform.tfvars`, and add `app.tf`:
 
 📄 **`versions.tf`** (replace)
@@ -845,7 +846,7 @@ variable "image_repository" {
 variable "image_tag" {
   description = "Which version of the app to run. Never use latest."
   type        = string
-  default     = "2.0.0"
+  default     = "1.0.0"
 }
 ```
 📄 **`terraform.tfvars`** (replace)
@@ -892,6 +893,12 @@ terraform fmt -recursive && terraform validate
 terraform plan          # 3 to add: one release per environment
 terraform apply         # about 1 to 2 minutes: it waits until the Pods are Ready
 ```
+> ⚠️ **`terraform apply` always stops and asks.** It prints the plan, then:
+> ```
+> Do you want to perform these actions?
+>   Enter a value:
+> ```
+> **Type `yes` and press Enter.** Anything else (even `y`, or just Enter) means **no**: Terraform says `Apply cancelled` and builds **nothing**. That is the "asks before it acts" safety. It then waits 1 to 2 minutes for the Pods, with no output: that is normal.
 👀 **You should see** (names differ):
 ```bash
 kubectl get pods -A -l app.kubernetes.io/name=match-day
@@ -909,15 +916,16 @@ ipl-prod      match-day-...-xxxxx          1/1     Running      (3 Pods)
 1. In `terraform.tfvars` change dev's `replicas = 1` to `replicas = 2`, then:
 ```bash
 terraform plan          # ~ set { ~ value = "1" -> "2" }   : only the replica count changes
-terraform apply
+terraform apply         # type  yes  when it asks
 kubectl -n ipl-dev get pods          # a second Pod appears
 ```
+(Dev may stay at 2. `check.sh 7` accepts 1 or 2 for dev. Want it back to 1? Change the number back and `terraform apply`, `yes` again.)
 2. **A new version** rolls out as a rolling update. First build the new image, then apply with the new tag **for one run only**:
 ```bash
-cd ~/docker-k8s-zero-to-hero && ./cloud-native-ops/scripts/ensure-match-image.sh 2.0.1 && cd ~/ipl-infra
-terraform apply -var image_tag=2.0.1          # the plan says 3 to change: one release per environment
+cd ~/docker-k8s-zero-to-hero && ./cloud-native-ops/scripts/ensure-match-image.sh 1.0.1 && cd ~/ipl-infra
+terraform apply -var image_tag=1.0.1          # the plan says 3 to change: one release per environment. Type  yes
 helm history match-day -n ipl-dev          # two revisions: Terraform and Helm agree
-terraform apply                              # no -var: back to 2.0.0 (rolling update again)
+terraform apply                              # no -var: back to 1.0.0 (rolling update again). Type  yes. Do this one: the check below needs it
 ```
 ✅ **Check:** `./cloud-native-ops/projects/infra-factory/scripts/check.sh 7`
 💡 **You just learned:** one tool for platform **and** application · per-environment sizing by data · a version change is a one-line plan · Terraform's view and Helm's view of a release agree.
