@@ -120,7 +120,7 @@ else
   expect "changing replicas is a 1-line plan" 'Plan: 0 to add, 1 to change, 0 to destroy' tf plan -input=false -no-color
   expect "apply" 'Apply complete! Resources: 0 added, 1 changed' tf apply -auto-approve -input=false -no-color
   ok_cmd "dev now runs 2 Pods" bash -c "[ \"\$(kubectl -n chai-dev get deploy chai-stall -o jsonpath='{.status.readyReplicas}')\" = 2 ]"
-  expect "a new image tag is a 1-line plan too" '1 to change' tf plan -input=false -no-color -var image_tag=1.5.1
+  expect "a new image tag changes each environment's release (3 to change)" 'Plan: 0 to add, 3 to change, 0 to destroy' tf plan -input=false -no-color -var image_tag=1.5.1
   cp "$SOL/stage-7/terraform.tfvars" "$WORK/"; expect "back to 1 replica" 'Apply complete' tf apply -auto-approve -input=false -no-color
 
   stage "Stage 8: policy"

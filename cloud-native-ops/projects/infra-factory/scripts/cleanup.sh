@@ -14,7 +14,7 @@ export PATH="$HOME/.local/bin:$PATH"
 JOURNEY=${CHAI_INFRA:-$HOME/chai-infra}
 if [ -d "$JOURNEY/.terraform" ] && command -v terraform >/dev/null 2>&1 && kubectl get ns >/dev/null 2>&1; then
   say "terraform destroy: your journey folder ($JOURNEY)"
-  terraform -chdir="$JOURNEY" destroy -auto-approve -input=false -lock-timeout=60s >/dev/null 2>&1 || warn "terraform could not destroy your journey cleanly: removing what is left by hand"
+  env -u HELM_DRIVER terraform -chdir="$JOURNEY" destroy -auto-approve -input=false -lock-timeout=60s >/dev/null 2>&1 || warn "terraform could not destroy your journey cleanly: removing what is left by hand"
 fi
 for n in chai-dev chai-staging chai-prod chai-legacy; do
   helm uninstall chai-stall -n "$n" >/dev/null 2>&1 || true

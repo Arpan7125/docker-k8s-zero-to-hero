@@ -914,7 +914,7 @@ kubectl -n chai-dev get pods          # a second Pod appears
 2. **A new version** rolls out as a rolling update. First build the new image, then apply with the new tag **for one run only**:
 ```bash
 cd ~/docker-k8s-zero-to-hero && ./cicd-observability/scripts/ensure-image.sh 1.5.1 && cd ~/chai-infra
-terraform apply -var image_tag=1.5.1
+terraform apply -var image_tag=1.5.1          # the plan says 3 to change: one release per environment
 helm history chai-stall -n chai-dev          # two revisions: Terraform and Helm agree
 terraform apply                              # no -var: back to 1.5.0 (rolling update again)
 ```

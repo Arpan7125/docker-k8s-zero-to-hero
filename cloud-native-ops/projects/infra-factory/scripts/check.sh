@@ -6,6 +6,9 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 need_cluster
 export PATH="$HOME/.local/bin:$PATH"
+# lib.sh sets HELM_DRIVER=configmap for the FINISHED reference repo. Your journey uses Helm's default (Secrets): a leaked HELM_DRIVER makes
+# Terraform's Helm provider look in the wrong place and report a release that exists as "to be created".
+unset HELM_DRIVER
 STAGE=${1:-}
 case "$STAGE" in [1-9]|10) ;; *) sed -n '2,5p' "$0"; die "usage: check.sh STAGE   (STAGE is 1 to 10)" ;; esac
 DIR=${CHAI_INFRA:-$HOME/chai-infra}
