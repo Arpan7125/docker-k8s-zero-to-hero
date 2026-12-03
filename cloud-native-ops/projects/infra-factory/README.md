@@ -910,7 +910,7 @@ ipl-dev       match-day-...-xxxxx          1/1     Running
 ipl-staging   match-day-...-xxxxx          1/1     Running      (2 Pods)
 ipl-prod      match-day-...-xxxxx          1/1     Running      (3 Pods)
 ```
-**Open it:** `kubectl -n ipl-dev port-forward svc/match-day 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see the live **RCB vs CSK** scoreboard (real team and player names, simulated balls), buttons to **predict the next ball**, a countdown to the next delivery, your points and streak, and at the bottom the version and the Pod that served you.
+**Open it:** `kubectl -n ipl-dev port-forward svc/match-day 8083:80`, then http://localhost:8083 (Killercoda or iximuz: add `--address 0.0.0.0` and open port 8083 in the lab's port panel). You see a live **RCB vs CSK** match from the Chinnaswamy: RCB batting with Kohli and the middle order, CSK bowling with Dhoni behind the stumps. There is a scoreboard, ball-by-ball commentary, a field animation, a runs-per-over chart, a fall-of-wickets list (look for the **Dhoni stumping**), and buttons to **predict the next ball** for points and a streak. At the bottom: the version and the Pod that served you.
 
 🔍 **Understand: change the app by changing a number.**
 1. In `terraform.tfvars` change dev's `replicas = 1` to `replicas = 2`, then:
