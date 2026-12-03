@@ -41,7 +41,7 @@ If a new terminal says `kubectl: command not found`, run `export PATH="$HOME/.lo
 Each project's README has all the steps. Start commands:
 | Project | Start | Needs |
 |---|---|---|
-| [Infra Factory](../../cloud-native-ops/projects/infra-factory/README.md) (Terraform) | `./cloud-native-ops/projects/infra-factory/scripts/up.sh` | ~0.8 GB |
+| [Infra Factory](../../cloud-native-ops/projects/infra-factory/README.md) (Terraform, hands-on) | `./cloud-native-ops/projects/infra-factory/scripts/up.sh --basic` (stages 1 to 6), then `up.sh` for stage 7 on | ~0.8 GB |
 | [See Everything](../projects/see-everything/README.md) (observability) | `./cicd-observability/projects/see-everything/scripts/up.sh` | ~1.5 GB |
 | [Production Ready](../../cloud-native-ops/projects/production-ready/README.md) (operations) | `./cloud-native-ops/projects/production-ready/scripts/up.sh` | ~1.5 GB |
 | [Ship It](../projects/ship-it/README.md) (CI/CD, Jenkins) | `./cicd-observability/scripts/k8s-up.sh` | ~2 GB |

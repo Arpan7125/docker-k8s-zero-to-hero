@@ -98,7 +98,7 @@ Run the `kubectl ... create deployment novtag` line again. ✔ This time you see
 kubectl patch validatingadmissionpolicybinding z2h-image-needs-a-version --type=merge -p '{"spec":{"validationActions":["Deny"]}}'
 ```
 ✔ The `create deployment` line is refused by `z2h-image-needs-a-version` again. That is how you introduce a rule without breaking everyone's Monday.
-**Two locks on one door:** the plan-time check (conftest, Infra Factory Step 4) and this admission check protect the same things at different moments. The first is cheap and early; the second cannot be bypassed.
+**Two locks on one door:** the plan-time check (conftest, Infra Factory Stage 8) and this admission check protect the same things at different moments. The first is cheap and early; the second cannot be bypassed.
 
 ## 💾 Step 4: lose everything, get it back ⭐ (10 minutes)
 **1. The order book holds 1000 orders.**

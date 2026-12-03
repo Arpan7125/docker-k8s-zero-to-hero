@@ -26,10 +26,10 @@ You can run `kubectl apply` ([K04](../kubernetes/04-deployments/README.md)) and 
 | [**O04**](O04-scale-balance-survive/README.md) | **autoscaling, load balancing, reliability** | 💀 kill a Pod mid-rush |
 | [**O05**](O05-backup-security-cost/README.md) | **backup, security layers, cost, DORA, failure analysis** | 💾 get the order book back |
 | [**O06**](O06-managed-kubernetes/README.md) | **managed Kubernetes** (EKS · GKE · AKS), day-2 operations | ☁️ the same workflow, a bigger cluster |
-| [🏁 **Infra Factory**](projects/infra-factory/README.md) | **Terraform + a pipeline** provision environments and deploy a containerised app | 🚀 a commit builds prod, after a human says yes |
+| [🏁 **Infra Factory**](projects/infra-factory/README.md) | **hands-on Terraform**: you write the code and type the commands, from your first resource to modules, state, import, Helm, policy and a pipeline | 🧱 you build dev, staging and prod from files *you* wrote |
 | [🏁 **Production Ready**](projects/production-ready/README.md) | the **end-to-end project**: CI/CD + Kubernetes + monitoring + policy + backup + cost + DORA | 🪔 survive the Diwali rush |
 
-**Suggested path:** O00 → O01 → O02 → *Infra Factory* (steps 0–5) → O03 → *Infra Factory* (step 6) → O04 → O05 → *Production Ready* → O06.
+**Suggested path:** O00 → O01 → *Infra Factory* (stages 1–8, you write the Terraform) → O02 → O03 (or *Infra Factory* stage 9) → O04 → O05 → *Production Ready* → O06.
 In a hurry? Do the two projects: each one has a ⭐ live path.
 
 ## 🧩 How the whole course connects (use this when you teach it)
@@ -57,13 +57,11 @@ git pull
 
 ### Infra Factory (Terraform): about 1.5 GB free
 ```bash
-./cloud-native-ops/projects/infra-factory/scripts/up.sh             # start (~3 min): installs Terraform for you, no sudo
-TF=./cloud-native-ops/projects/infra-factory/infra-repo/scripts/tf.sh      # a short name for the long path
-$TF dev plan          # read what WILL happen
-$TF dev apply         # build exactly that
-./cloud-native-ops/projects/infra-factory/scripts/verify.sh dev          # prove it
+./cloud-native-ops/projects/infra-factory/scripts/up.sh --basic     # start (~1 min): installs the terraform program + a place for its state, no sudo
+mkdir -p ~/chai-infra && cd ~/chai-infra                            # YOUR folder: you write the Terraform here
+terraform version
 ```
-**Break it:** change the quota by hand with `kubectl`, then `$TF dev drift` finds it, and plan + apply puts it back (steps in the [project README](projects/infra-factory/README.md)).
+Then follow the [project README](projects/infra-factory/README.md): **you write the files and type the real `terraform` commands**: `init`, `plan`, `apply`, drift, remote state and its lock, modules with `moved`, `import`, the Helm provider, a policy check, and `destroy`. After every stage: `./cloud-native-ops/projects/infra-factory/scripts/check.sh N` tells you what is missing.
 **Clean up:** `./cloud-native-ops/projects/infra-factory/scripts/cleanup.sh -y`
 
 ### Production Ready (operations): about 3 GB free

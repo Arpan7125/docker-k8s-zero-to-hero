@@ -32,8 +32,11 @@ PY
 echo "Terraform"
 run "the Jenkinsfile's IMAGE_TAG default equals CHAI_IMAGE_TAG (a button click must deploy an image that exists)" bash -c "t=\$(sed -n 's/^export CHAI_IMAGE_TAG=\${CHAI_IMAGE_TAG:-\(.*\)}/\1/p' cicd-observability/scripts/k8s-lib.sh); grep -q \"name: 'IMAGE_TAG', defaultValue: '\$t'\" $IR/Jenkinsfile"
 run "Terraform's default image_tag equals CHAI_IMAGE_TAG (one tag, everywhere)" bash -c "t=\$(sed -n 's/^export CHAI_IMAGE_TAG=\${CHAI_IMAGE_TAG:-\(.*\)}/\1/p' cicd-observability/scripts/k8s-lib.sh); grep -A3 'variable \"image_tag\"' $IR/terraform/variables.tf | grep -q \"default     = \\\"\$t\\\"\""
+IF=$C/projects/infra-factory
+run "the hands-on journey: README code blocks equal the tested solution files" python3 $IF/tests/sync-readme.py --check
 if command -v terraform >/dev/null; then
   run "terraform fmt + validate" "$IR/scripts/tf.sh" dev check
+  run "the hands-on journey: every stage's solution is formatted" terraform fmt -check -recursive $IF/solutions
 else echo "  • terraform not installed: skipped ($IR/scripts/install-terraform.sh)"; fi
 if command -v helm >/dev/null; then
   run "helm lint the chart with Terraform's values" bash -c "helm lint cicd-observability/k8s/chart/chai-stall --set image.tag=selftest --set-json 'commonLabels={\"z2h/owner\":\"t\"}'"

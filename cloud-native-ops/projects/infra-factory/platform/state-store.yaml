@@ -1,0 +1,9 @@
+# The smallest platform the hands-on journey needs: a place for Terraform to keep its memory (state) in the cluster.
+# Think of it as the "cloud account + storage bucket" you would be given on day one at a company.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tfstate
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    app.kubernetes.io/part-of: infra-factory

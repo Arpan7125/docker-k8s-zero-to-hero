@@ -14,7 +14,7 @@ By hand, "apply" depends on **who** runs it, **from which laptop**, with **which
 - **Least privilege.** The build Pod runs as ServiceAccount `terraform-runner`: [`00-tfstate-and-runner.yaml`](../projects/infra-factory/platform/00-tfstate-and-runner.yaml) lists what it may do. It **can** create namespaces; it **cannot** touch nodes or read Secrets elsewhere.
 
 ## 2. Hands-on: the pipeline (30 min)
-Follow Step 6 of [Infra Factory](../projects/infra-factory/README.md#-step-6-the-pipeline-30-minutes-needs-the-full-platform). Do these five builds and **say out loud what you expect before each**:
+Follow Stage 9 of [Infra Factory](../projects/infra-factory/README.md#stage-9-the-same-commands-in-a-pipeline-with-a-human-approval-30-min-optional). Do these five builds and **say out loud what you expect before each**:
 1. `plan-only` on `dev`: what does the log show? What changed in the cluster? *(nothing)*
 2. `plan-and-apply` on `dev`: where does it pause? What would happen if nobody clicks?
 3. `IMAGE_TAG=latest`: which stage fails? Was anything built? Was a human bothered?
