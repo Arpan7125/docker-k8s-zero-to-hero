@@ -12,12 +12,20 @@ need_cluster
 cluster_healthy
 need_memory 800 "Infra Factory" tfstate
 
+ORIG_PATH="$PATH"
 say "1/5 Terraform on this machine"
 if ! command -v terraform >/dev/null 2>&1; then
   "$REPO/scripts/install-terraform.sh"
   export PATH="$HOME/.local/bin:$PATH"
+  # This script's PATH dies with it. Make `terraform` work in YOUR terminal too: link it into a folder that is already on PATH.
+  for d in /usr/local/bin "$HOME/bin"; do
+    if [ -d "$d" ] && [ -w "$d" ] && case ":$ORIG_PATH:" in *":$d:"*) true ;; *) false ;; esac; then
+      ln -sf "$HOME/.local/bin/terraform" "$d/terraform" && ok "linked terraform into $d (it works in every terminal now)" && break
+    fi
+  done
   command -v terraform >/dev/null 2>&1 || die "terraform was installed in ~/.local/bin but is not on your PATH. Run:  export PATH=\"\$HOME/.local/bin:\$PATH\"   then run this again"
 else ok "$(terraform version | head -1)"; fi
+case ":$ORIG_PATH:" in *":$HOME/.local/bin:"*) ;; *) command -v terraform >/dev/null 2>&1 && [ ! -x /usr/local/bin/terraform ] && warn "in your own terminal, run this ONCE so the terraform command is found:  export PATH=\"\$HOME/.local/bin:\$PATH\"" ;; esac
 
 if [ "$BASIC" = 0 ]; then
 say "2/5 The platform (image registry, mail catcher$([ "$PIPELINE" = 1 ] && echo ', Jenkins, Git server'))"

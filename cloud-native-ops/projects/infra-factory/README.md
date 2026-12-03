@@ -42,6 +42,7 @@ Make your working folder and **keep one terminal in it for every `terraform` com
 ```bash
 mkdir -p ~/ipl-infra
 cd ~/ipl-infra
+export PATH="$HOME/.local/bin:$PATH"        # so this terminal finds terraform (up.sh put it in ~/.local/bin)
 terraform version
 ```
 > 🧭 **How to read this guide.** Each stage: **🎬 the situation → ✍️ write → ▶ run → 👀 what you should see → 🔍 understand → ✅ check.** Stuck? `./cloud-native-ops/projects/infra-factory/scripts/check.sh N` says what is missing, and the finished files for each stage are in [`solutions/stage-N/`](solutions/). Names, IDs and times in the outputs below will differ on your machine.
@@ -49,7 +50,7 @@ terraform version
 
 ---
 ## Stage 1: Your first resource (20 min)
-🎬 **The situation.** The franchise needs its first environment: `dev`. It must be labelled with **who owns it** and **who pays**, so nobody has to guess at 3 a.m.
+🎬 **The situation.** The league's app needs its first environment: `dev`. It must be labelled with **who owns it** and **who pays**, so nobody has to guess at 3 a.m.
 
 🧠 **The idea.** A Terraform file *describes* what you want. Terraform compares it with what exists and does only the difference.
 
@@ -1036,7 +1037,7 @@ Open Jenkins http://localhost:8081 (`admin` / `z2h-jenkins`) → **infra-terrafo
 
 ---
 ## Stage 10: Tear it down and prove it (10 min)
-🎬 **The situation.** Done with the franchise. Real teams must be able to remove an environment **cleanly**, and know it is gone.
+🎬 **The situation.** Done with the league. Real teams must be able to remove an environment **cleanly**, and know it is gone.
 ```bash
 cd ~/ipl-infra
 terraform destroy          # read the list, type  yes
