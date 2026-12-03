@@ -135,5 +135,42 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(call(self.base, "/healthz")[0], 200)
 
 
+class PlayersAndCommentary(unittest.TestCase):
+    def test_real_teams_and_named_players(self):
+        for now in (1_700_000_000.0, 1_700_000_000.0 + 3 * 130, 1_700_000_000.0 + 3 * 250):
+            s = app.scoreboard(now)
+            self.assertEqual({s["batting"], s["bowling"]}, {"RCB", "CSK"})
+            squads = {t["code"]: t for t in app.TEAMS}
+            bat, bowl = squads[s["batting"]], squads[s["bowling"]]
+            self.assertIn(s["striker"]["name"], bat["batters"])
+            self.assertIn(s["non_striker"]["name"], bat["batters"])
+            self.assertNotEqual(s["striker"]["name"], s["non_striker"]["name"])
+            self.assertIn(s["bowler"], bowl["bowlers"])
+
+    def test_commentary_is_deterministic_and_mentions_the_players(self):
+        a, b = app.scoreboard(1_700_000_000.0), app.scoreboard(1_700_000_000.5)
+        self.assertEqual(a["balls"], b["balls"])
+        for ball in a["balls"]:
+            self.assertIn(ball["o"], app.PREDICTIONS | {"two": 2})
+            self.assertTrue(ball["batter"] in ball["text"] or ball["bowler"] in ball["text"])
+
+    def test_each_ball_has_a_global_number_that_matches_the_clock(self):
+        s = app.scoreboard(1_700_000_000.0)
+        self.assertEqual(s["balls"][-1]["n"], s["ball_number"])
+
+    def test_the_teams_take_turns_to_bat_first(self):
+        per_match = 2 * app.BALLS * app.BALL_SECONDS
+        first = app.scoreboard(0.0)["batting"]
+        second = app.scoreboard(per_match)["batting"]
+        self.assertNotEqual(first, second)
+
+    def test_page_has_a_button_per_outcome_and_the_version_line(self):
+        html = app.page().decode()
+        for outcome in app.PREDICTIONS:
+            self.assertIn(f'data-o="{outcome}"', html)
+        self.assertIn("served by", html)
+        self.assertNotIn("__BUTTONS__", html)
+
+
 if __name__ == "__main__":
     unittest.main()
