@@ -60,7 +60,7 @@ kubectl -n cicd rollout status deploy/registry --timeout=5m >/dev/null || die "t
 kubectl -n mail rollout status deploy/mailpit --timeout=3m >/dev/null || warn "mailpit is not ready yet"
 if [ "$LITE" = 1 ]; then
   ok "Lite platform is up: namespaces, registry, mail catcher."
-  echo "   Next: ./cicd-observability/scripts/ensure-image.sh   (builds the Chai Stall image into the registry, once)"
+  [ -n "${Z2H_QUIET_NEXT:-}" ] || echo "   Next: ./cicd-observability/scripts/ensure-image.sh   (builds the Chai Stall image into the registry, once)"   # other projects that only need the registry set Z2H_QUIET_NEXT=1
   exit 0
 fi
 kubectl -n cicd create secret generic jenkins-lab-secrets \
