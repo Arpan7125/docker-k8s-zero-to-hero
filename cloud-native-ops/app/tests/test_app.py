@@ -32,25 +32,24 @@ class MatchTests(unittest.TestCase):
     def test_scoreboard_is_pinned(self):
         # A golden value: if someone changes the match algorithm, two versions of the app would disagree about the score.
         s = app.scoreboard(1_700_000_000.0)
-        self.assertEqual((s["match"], s["innings"], s["runs"], s["wickets"], s["over"]), (2361112, 1, 33, 1, "4.3"))
-        self.assertEqual(s["last_balls"], ["single", "four", "single", "dot", "single", "dot"])
+        self.assertEqual((s["match"], s["innings"], s["runs"], s["wickets"], s["over"]), (4722223, 1, 52, 3, "4.3"))
+        self.assertEqual(s["last_balls"], ["four", "single", "wicket", "single", "dot", "single"])
 
     def test_every_ball_of_a_match_obeys_the_rules(self):
         step = app.BALL_SECONDS
-        match_start = 1000 * 2 * app.BALLS * step          # the start of some match
-        first_total, last = None, None
-        for n in range(2 * app.BALLS):
+        match_start = 1000 * app.BALLS * step          # the start of some match
+        last = None
+        for n in range(app.BALLS):
             s = app.scoreboard(match_start + n * step + 0.1)
             self.assertLessEqual(s["wickets"], 10)
             self.assertGreaterEqual(s["runs"], 0)
-            self.assertIn(s["innings"], (1, 2))
-            if s["innings"] == 2:
-                self.assertEqual(s["target"], app.first_innings_total(s["match"] - 1) + 1)
-            if last and last["innings"] == s["innings"]:
+            self.assertEqual(s["innings"], 1)
+            if last:
                 self.assertGreaterEqual(s["runs"], last["runs"])      # runs never go backwards
                 self.assertGreaterEqual(s["wickets"], last["wickets"])
             last = s
-        self.assertIn("won by", last["status"])                        # a finished match has a result
+        self.assertTrue(last["innings_over"] or last["over"] == "19.5")
+        self.assertEqual(sum(last["over_runs"]), last["runs"])       # the runs-per-over chart adds up to the score
 
     def test_outcomes_follow_the_odds(self):
         n = 20000
@@ -158,11 +157,32 @@ class PlayersAndCommentary(unittest.TestCase):
         s = app.scoreboard(1_700_000_000.0)
         self.assertEqual(s["balls"][-1]["n"], s["ball_number"])
 
-    def test_the_teams_take_turns_to_bat_first(self):
-        per_match = 2 * app.BALLS * app.BALL_SECONDS
-        first = app.scoreboard(0.0)["batting"]
-        second = app.scoreboard(per_match)["batting"]
-        self.assertNotEqual(first, second)
+    def test_rcb_always_bat_at_home_with_kohli_opening(self):
+        for m in range(50):
+            s = app.scoreboard(m * app.BALLS * app.BALL_SECONDS + 0.1)
+            self.assertEqual((s["batting"], s["bowling"]), ("RCB", "CSK"))
+            self.assertEqual(s["balls"][0]["batter"], "Virat Kohli")          # Kohli faces the first ball
+            self.assertIn("Bengaluru", s["venue"])
+
+    def test_dhoni_stumps_a_batter_in_almost_every_innings(self):
+        hit = 0
+        for m in range(300):
+            r = app.replay(m, app.BALLS - 1)
+            if any(e["kind"] == "stumped" and e["fielder"] == "MS Dhoni" and e["bowler"] == "Ravindra Jadeja" for e in r["events"]):
+                hit += 1
+        self.assertGreaterEqual(hit, 285)                              # the moment the crowd waits for, in 95%+ of matches
+
+    def test_the_star_is_not_dismissed_cheaply(self):
+        for m in range(300):
+            r = app.replay(m, app.BALLS - 1)
+            first_out = next((e for e in r["events"] if e["o"] == "wicket" and e["batter"] == "Virat Kohli"), None)
+            if first_out:
+                kohli_runs = sum(x["r"] for x in r["events"] if x["batter"] == "Virat Kohli" and x["i"] < first_out["i"])
+                self.assertGreaterEqual(kohli_runs, 40)
+
+    def test_fall_of_wickets_lists_every_wicket(self):
+        s = app.scoreboard(1_700_000_000.0 + app.BALL_SECONDS * 60)
+        self.assertEqual(len(s["fall_of_wickets"]), s["wickets"])
 
     def test_page_has_a_button_per_outcome_and_the_version_line(self):
         html = app.page().decode()
